@@ -4,7 +4,7 @@ service cloud.firestore {
   match /athletes/{uid} {
    allow read, create, update, delete: if request.auth != null && request.auth.uid == uid;
    match /{subcollection}/{itemId} {
-    allow read, create, update, delete: if request.auth != null && request.auth.uid == uid && subcollection in ['goals', 'sessions'];
+    allow read, create, update, delete: if request.auth != null && request.auth.uid == uid && subcollection in ['goals', 'sessions', 'archives'];
    }
   }
   match /{document=**} { allow read, write: if false; }

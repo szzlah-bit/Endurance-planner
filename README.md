@@ -1,37 +1,19 @@
-# Endurance Coach v1.0 - GitHub Pages + Firebase
+# Endurance Coach - update trainingsplanning en vormgeving
 
-Deze versie is een **nieuwe multi-user applicatie** met vier tabs: Home, Training, Doelen en Profiel. Iedere gebruiker heeft een eigen Firestore-omgeving. De generator maakt een **regelgebaseerd basisvoorstel** voor 10 km, halve marathon, marathon of halve triatlon. Het is nog geen AI-coach, geen volledige medische begeleiding en geen voedingmodule.
+## Bestanden uploaden
+Upload `index.html`, `app.js` en `exercise-1.png` t/m `exercise-5.png` naar de hoofdmap van je bestaande GitHub Pages repository. **Laat je bestaande `firebase-config.js` ongewijzigd staan.** Upload `firestore.rules` niet blind als je een gedeeld Firebase-project hebt: voeg de regel voor `archives` toe aan je bestaande regels.
 
-## Installatie
-1. Pak deze ZIP uit. Upload `index.html`, `app.js` en `firebase-config.js` naar de **hoofdmap** van je GitHub-repository. Upload ook `firestore.rules` en `README.md` voor documentatie (deze twee bestanden worden niet door de webapp geladen).
-2. Open [Firebase Console](https://console.firebase.google.com/). Gebruik bij voorkeur een **nieuw Firebase-project** voor de multi-user-app. In een bestaand project kan dit ook, maar behoud dan alle bestaande beveiligingsregels voor andere apps.
-3. Registreer een **Web app** via Projectinstellingen. Kopieer de publieke `apiKey`, `authDomain`, `projectId` en `appId` naar `firebase-config.js`. Zet **nooit** een serviceaccount of privé-wachtwoord in GitHub.
-4. Ga naar Authentication > Sign-in method en schakel **Email/Password** in. De app kan daarna gebruikers registreren via de knop **Registreren**.
-5. Maak in Firestore Database een database aan. Open Rules. Publiceer de regels uit `firestore.rules`. Bij een gedeelde database: **voeg de `athletes`-regels toe aan bestaande regels** in plaats van alles te overschrijven.
-6. Publiceer via GitHub > Settings > Pages > Deploy from branch > `main` > `/ (root)`.
-7. Open de gepubliceerde URL, registreer een testaccount, vul het profiel in, voeg een doel toe, bekijk het trainingsvoorstel en accepteer het.
-8. Log in op een tweede apparaat met hetzelfde account. Wijzig een training en controleer of de wijziging op het andere apparaat verschijnt.
-9. Registreer een tweede testaccount en controleer dat de gegevens van het eerste account **niet** zichtbaar zijn.
+## Firebase Rules: belangrijk
+De vervangfunctie archiveert oude trainingen in `athletes/{uid}/archives/{archiveId}`. Dit vereist dat de ingelogde gebruiker daar mag schrijven. Als je de meegeleverde `firestore.rules` gebruikt, werkt dat. In een gedeelde Firestore-database moet je de nieuwe `archives`-toegang toevoegen zonder bestaande regels voor andere applicaties te verwijderen.
 
-## Werking en beperkingen
-- Een account heeft een profiel op `athletes/{uid}`, doelen op `athletes/{uid}/goals/{goalId}` en trainingen op `athletes/{uid}/sessions/{sessionId}`.
-- De app schrijft uitsluitend in de eigen gebruikersruimte. Firestore Security Rules controleren de gebruikers-ID.
-- Trainingen kunnen worden toegevoegd, aangepast, verwijderd en afgevinkt. Firestore synchroniseert live.
-- De generator houdt rekening met beschikbare dagen, maximale trainingstijd, huidige loopomvang, niveau en doeltype. Hij plant herstelweken en een korte afbouwperiode, maar houdt nog **geen rekening met blessures, specifieke vakantieblokken, gecombineerde A/B-doelen of medische bijzonderheden**.
-- De generator maakt een voorstel voor de **eerstvolgende toekomstige A- of B-wedstrijd**, maximaal 24 weken. Meerdere wedstrijden worden opgeslagen, maar de gecombineerde periodisering zoals Sanders oorspronkelijke jaarplan is nog geen onderdeel van v1.
-- Het voorstel wordt alleen toegevoegd na expliciete acceptatie; bestaande trainingen worden niet verwijderd. Accepteer hetzelfde voorstel niet meerdere keren, anders ontstaan dubbele trainingen.
-- Een training kan worden overgeslagen als deze niet in de beschikbare minuten past. Bekijk de melding in het voorstel en pas de beschikbaarheid aan.
-- Bestaande data uit de oude sportplanner (`trainingUsers/{uid}/sessions`) worden **niet automatisch gemigreerd**. De nieuwe app gebruikt `athletes/{uid}`. Maak een back-up van de oude data voordat je de oude site vervangt.
-- Voedingsadvies, analyses, AI en koppelingen met sporthorloges zijn voor een volgende versie.
-- GitHub Pages is publiek. Je profiel en trainingen staan niet in de HTML maar achter Firebase-authenticatie en Firestore-regels.
+## Nieuwe werking
+- De generator kijkt naar het toekomstige **A-hoofddoel**, anders naar het eerstvolgende B-doel. Er is geen limiet van 24 weken meer. B- en C-wedstrijden vóór het hoofddoel worden als tussendoel in het voorstel opgenomen.
+- Kies **Vervangen** om niet-afgeronde trainingen binnen de nieuwe planningsperiode te archiveren en daarna te vervangen. Afgeronde trainingen blijven behouden. Of kies **Toevoegen**.
+- Vervangen gebeurt pas na bevestiging. De bestaande gegevens in Firebase worden niet automatisch bij het uploaden van de website gewijzigd.
+- Het archief is een veiligheidskopie in Firestore. Herstellen vanuit het archief is nog niet als knop beschikbaar.
+- De app toont meer kleuraccenten en vijf oefenafbeeldingen in Profiel.
 
-## Testlijst
-- [ ] Nieuwe gebruiker registreren en opnieuw inloggen
-- [ ] Profiel opslaan en terugzien na vernieuwen
-- [ ] Twee gebruikers zien uitsluitend eigen gegevens
-- [ ] Wedstrijddoel toevoegen en verwijderen
-- [ ] Trainingsvoorstel genereren en accepteren
-- [ ] Weeknavigatie, toevoegen, bewerken en afvinken
-- [ ] Wijziging op laptop verschijnt op telefoon
-- [ ] Ingelogd blijven aan/uit
-- [ ] Mobiele weergave controleren
+## Beperkingen
+- De generator is een **basisvoorstel**, geen volledige coach: vakantieblokken, blessures en combinatiebelasting moeten nog handmatig worden gecontroleerd. Ook de progressie naar verschillende B-wedstrijden is voorlopig eenvoudig, geen volwaardige wedstrijdspecifieke periodisering.
+- Bij een uitzonderlijk lang plan of een netwerkstoring kan een vervanging in meerdere Firestore-batches plaatsvinden; maak voor belangrijke schema's vooraf een extra export of back-up.
+- Bestaande `firebase-config.js` en Firebase-gebruikers blijven behouden.

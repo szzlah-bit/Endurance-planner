@@ -28,15 +28,99 @@ $('addSession').onclick=()=>editSession(null);$('closeSession').onclick=()=>$('s
 $('sessionForm').onsubmit=async e=>{e.preventDefault();if(!requireLogin())return;const s={id:$('sessionId').value||crypto.randomUUID(),date:$('sessionDate').value,kind:$('sessionKind').value,title:$('sessionTitle').value.trim(),details:$('sessionDetails').value.trim(),notes:$('sessionNotes').value.trim(),done:$('sessionDone').checked};try{await setDoc(doc(userColl('sessions'),s.id),s);$('sessionDialog').close();}catch(err){alert(err.message);}};
 $('deleteSession').onclick=async()=>{const id=$('sessionId').value;if(!id||!confirm('Training verwijderen?'))return;try{await deleteDoc(doc(userColl('sessions'),id));$('sessionDialog').close();}catch(err){alert(err.message);}};
 // Rule-based starter plans. No AI, no clinical personalization; conservative volume and recovery weeks.
-function generate(){if(!user){requireLogin();return;}const p=collectProfile(),g=goals.filter(x=>x.date>today()&&x.priority!=='C').sort((a,b)=>a.date.localeCompare(b.date))[0];if(!g){alert('Voeg eerst een toekomstige A- of B-wedstrijd toe.');return;}const days=Math.round((parse(g.date)-parse(today()))/86400000);if(days<28){alert('Minimaal vier weken voorbereiding nodig voor een nieuw schema.');return;}const first=monday(today()),last=monday(g.date),weeks=Math.min(24,Math.floor((parse(last)-parse(first))/604800000)+1);let proposed=[];let skipped=0;const hr=Number(p.runHr),bikeHr=Number(p.bikeHr),ftp=Number(p.ftp)||0;const runZ2=`Z2 ${Math.round(hr*.65)}-${Math.round(hr*.75)} bpm`,bikeZ2=`Z2 ${Math.round(bikeHr*.65)}-${Math.round(bikeHr*.75)} bpm`;
-const tri=g.type==='70.3';const baseRun=Math.max(10,Math.min(55,Number(p.runKm)||15));
-for(let w=0;w<weeks;w++){const recovery=w%4===3,taper=w>=weeks-2;const factor=taper?.55:recovery?.75:Math.min(1.4,1+w*.025);const targetKm=Math.round(baseRun*factor);const a=p.availability||baseAvailability();const allowed=a.map((x,i)=>({...x,i})).filter(x=>x.minutes>=20&&x.sports.length);const runDays=allowed.filter(x=>x.sports.includes('run'));const bikeDays=allowed.filter(x=>x.sports.includes('bike'));const swimDays=allowed.filter(x=>x.sports.includes('swim'));const strengthDays=allowed.filter(x=>x.sports.includes('strength'));const add=(day,kind,title,details,minutes)=>{const d=shift(first,w*7+day.i);if(d>g.date)return;if(day.minutes<minutes){skipped++;return;}proposed.push({id:crypto.randomUUID(),date:d,kind,title,details,done:false,notes:''});};
-if(runDays.length){const long=runDays.at(-1);const longKm=Math.min(g.type==='10k'?14:g.type==='half'?22:32,Math.max(6,Math.round(targetKm*.35)));const pace='rustig op praattempo';const duration=Math.round(longKm*(p.experience==='advanced'?5.4:6.3));add(long,'run',`Lange duurloop ${longKm} km`,`${pace}, ${runZ2}; richtduur circa ${duration} min. Verkort bij vermoeidheid.`,duration);const others=runDays.filter(x=>x.i!==long.i);if(others.length){const d=others[0],quality=!recovery&&!taper&&w>1;add(d,'run',quality?'Gecontroleerde tempoloop':'Rustige duurloop',quality?`10 min rustig, 3 x 6 min stevig maar beheerst, tussendoor 3 min rustig, uitlopen. Hartslag onder drempel; geen maximale intervallen.`:`35-50 min rustig, ${runZ2}.`,quality?55:45);}for(const d of others.slice(1,3))add(d,'run','Rustige duurloop',`35-50 min ${runZ2}, comfortabel tempo.`,45);}
-if(tri){for(const d of bikeDays.slice(0,2))add(d,'bike','Duurfietsen',`${bikeZ2}; ${ftp?Math.round(ftp*.56)+'-'+Math.round(ftp*.7)+' W; ':''}rustig fietsen, oefenen met drinken.`,Math.min(d.minutes,w>8?150:90));for(const d of swimDays.slice(0,2))add(d,'swim','Zwemtechniek en duur','1.200-2.500 m afhankelijk van niveau, RPE 2-4; focus op ontspannen techniek.',Math.min(d.minutes,60));}else if(bikeDays.length)add(bikeDays[0],'bike','Optionele rustige fiets','45-75 min '+bikeZ2+'.',Math.min(60,bikeDays[0].minutes));
-if(strengthDays.length)add(strengthDays[0],'strength','Loopgerichte kracht','20-30 min split squat, kuit, heupstabiliteit, dead bug en zijplank; beheerst uitvoeren.',Math.min(30,strengthDays[0].minutes));}
-proposal=proposed;$('acceptPlan').disabled=!proposal.length;$('previewBox').innerHTML=`<p><b>${safe(g.name)}</b> · ${weeks} weken · ${proposal.length} voorgestelde trainingen.</p><p>${skipped} sessies niet ingepland door tijdslimieten. Plan is een basisvoorstel en geen individuele medische of prestatiegarantie.</p><p><b>Voorbeeld eerste trainingen:</b></p><ul>${proposal.slice(0,8).map(x=>`<li>${safe(x.date)}: ${safe(x.title)}</li>`).join('')}</ul><p>Accepteren voegt trainingen toe; bestaande trainingen worden niet verwijderd.</p>`;}
-$('previewPlan').onclick=()=>{try{generate();}catch(error){console.error('Trainingsvoorstel:',error);$('previewBox').textContent='Trainingsvoorstel mislukt: '+error.message;$('acceptPlan').disabled=true;}};
-$('acceptPlan').onclick=async()=>{if(!user||!proposal.length)return;if(!confirm(`${proposal.length} trainingen toevoegen? Bestaande trainingen blijven behouden.`))return;try{for(let i=0;i<proposal.length;i+=350){const batch=writeBatch(db);for(const s of proposal.slice(i,i+350))batch.set(doc(userColl('sessions'),s.id),s);await batch.commit();}proposal=[];$('acceptPlan').disabled=true;$('previewBox').textContent='Voorstel toegevoegd. Open Training om het schema te bekijken.';show('training');}catch(err){alert('Opslaan mislukt: '+err.message);}};
+function generate(){
+ if(!user){requireLogin();return;}
+ const p=collectProfile();
+ const future=goals.filter(g=>g.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));
+ const primary=future.find(g=>g.priority==='A')||future.find(g=>g.priority==='B');
+ if(!primary){$('previewBox').textContent='Voeg eerst een toekomstig A- of B-doel toe.';return;}
+ const daysUntil=Math.round((parse(primary.date)-parse(today()))/86400000);
+ if(daysUntil<28){$('previewBox').textContent='Het hoofddoel ligt minder dan vier weken weg. Voeg een later doel toe of plan de laatste weken handmatig.';return;}
+ const first=monday(today()), last=monday(primary.date);
+ const weeks=Math.floor((parse(last)-parse(first))/604800000)+1;
+ const milestones=future.filter(g=>g.date<=primary.date&&g.id!==primary.id);
+ const availability=p.availability||baseAvailability();
+ const runHr=Number(p.runHr)||180,bikeHr=Number(p.bikeHr)||175,ftp=Number(p.ftp)||0;
+ const runZ2=`Z2 ${Math.round(runHr*.65)}-${Math.round(runHr*.75)} bpm`;
+ const bikeZ2=`Z2 ${Math.round(bikeHr*.65)}-${Math.round(bikeHr*.75)} bpm`;
+ const baseKm=Math.max(10,Math.min(65,Number(p.runKm)||20));
+ const targetIsTri=primary.type==='70.3';
+ const planned=[], warnings=[];
+ const occupied=new Set();
+ const milestoneByDate=new Map(milestones.map(g=>[g.date,g]));
+ const add=(day,kind,title,details,minutes,opts={})=>{
+  if(!day||!Number.isInteger(day.i))return;
+  const date=shift(first,day.w*7+day.i);
+  if(date>primary.date||date<today()||occupied.has(date+'|'+kind))return;
+  if(!opts.force&&day.minutes<minutes){warnings.push(`${date}: ${title} past niet in ${day.minutes} min.`);return;}
+  planned.push({id:crypto.randomUUID(),date,kind,title,details,done:false,notes:'',generated:true});
+  occupied.add(date+'|'+kind);
+ };
+ for(let w=0;w<weeks;w++){
+  const weekStart=shift(first,w*7);
+  const remaining=Math.max(0,Math.ceil((parse(primary.date)-parse(weekStart))/604800000));
+  const taper=remaining<=2, recovery=w%4===3;
+  const phase=taper?'Afbouw':remaining<=8?'Wedstrijdspecifiek':remaining<=16?'Opbouw':'Basis';
+  const factor=taper?.55:recovery?.75:Math.min(1.5,1+w*.018);
+  const km=Math.round(baseKm*factor);
+  const days=availability.map((d,i)=>({...d,i,w})).filter(d=>d.minutes>=20);
+  const runners=days.filter(d=>d.sports.includes('run'));
+  const bikers=days.filter(d=>d.sports.includes('bike'));
+  const swimmers=days.filter(d=>d.sports.includes('swim'));
+  const strength=days.filter(d=>d.sports.includes('strength'));
+  const milestoneThisWeek=milestones.find(g=>g.date>=weekStart&&g.date<=shift(weekStart,6));
+  if(milestoneThisWeek){
+   planned.push({id:crypto.randomUUID(),date:milestoneThisWeek.date,kind:'race',title:milestoneThisWeek.name,details:`Tussendoel (${milestoneThisWeek.priority}), ${milestoneThisWeek.type}. Doel ${milestoneThisWeek.target||'op gevoel'}. Plan vooraf en achteraf herstel.`,done:false,notes:'',generated:true});
+  }
+  const long=runners.at(-1);
+  if(long){
+   const maxLong=primary.type==='10k'?14:primary.type==='half'?22:32;
+   const longKm=Math.min(maxLong,Math.max(6,Math.round(km*.34)));
+   const duration=Math.round(longKm*(p.experience==='advanced'?5.5:6.3));
+   const longDate=shift(first,w*7+long.i);
+   if(!milestoneThisWeek||Math.abs((parse(milestoneThisWeek.date)-parse(longDate))/86400000)>2)
+    add(long,'run',`${phase}: lange duurloop ${longKm} km`,`Rustig praattempo, ${runZ2}. Circa ${duration} min. Verkort bij vermoeidheid.`,duration);
+   const other=runners.filter(d=>d.i!==long.i);
+   if(other.length){const quality=!recovery&&!taper&&!milestoneThisWeek&&w>1;
+    add(other[0],'run',quality?`${phase}: tempoblokken`:'Rustige duurloop',quality?`10 min inlopen, 3 x 6 min stevig maar beheerst, 3 min rustig tussendoor, uitlopen. Houd hartslag onder drempel.`:`40-50 min rustig, ${runZ2}.`,quality?55:45);
+   }
+   for(const d of other.slice(1,3))add(d,'run',`${phase}: rustige duurloop`,`35-50 min ${runZ2}, ontspannen tempo.`,45);
+  }
+  const tri=targetIsTri||milestones.some(g=>g.type==='70.3'&&g.date>=weekStart);
+  if(tri){
+   for(const d of bikers.slice(0,2))add(d,'bike',`${phase}: duurfietsen`,`${bikeZ2}; ${ftp?Math.round(ftp*.56)+'-'+Math.round(ftp*.7)+' W; ':''}rustig fietsen, oefenen met drinken.`,Math.min(d.minutes,remaining<=8?180:90));
+   for(const d of swimmers.slice(0,2))add(d,'swim',`${phase}: zwemmen`,'1.200-2.500 m techniek en rustige duur, RPE 2-4.',Math.min(d.minutes,60));
+  }else if(bikers.length)add(bikers[0],'bike','Rustige fietsduur',`45-75 min ${bikeZ2}.`,Math.min(bikers[0].minutes,60));
+  if(strength.length)add(strength[0],'strength','Loopgerichte kracht','25-30 min split squat, kuit, heupstabiliteit, dead bug en zijplank.',Math.min(strength[0].minutes,30));
+ }
+ planned.push({id:crypto.randomUUID(),date:primary.date,kind:'race',title:primary.name,details:`HOOFDDOEL A/B: ${primary.type}. Richttijd ${primary.target||'niet ingevuld'}. Voer de race gecontroleerd uit en pas het plan aan je herstel aan.`,done:false,notes:'',generated:true});
+ planned.sort((a,b)=>a.date.localeCompare(b.date));
+ proposal=planned;
+ $('acceptPlan').disabled=!proposal.length;
+ const old=sessions.filter(s=>s.date>=first&&s.date<=primary.date&&!s.done).length;
+ $('previewBox').innerHTML=`<div class="notice"><b>Plan tot ${safe(primary.name)} op ${safe(primary.date)}</b><p>${weeks} weken · ${proposal.length} voorgestelde trainingen · ${milestones.length} tussendoelen.</p><p>${old} bestaande, niet-afgeronde trainingen in deze periode. Kies hierboven of je die wilt vervangen of het voorstel wilt toevoegen.</p><p>${warnings.length} trainingen passen niet binnen de opgegeven tijdslimieten.</p></div><h3>Eerste trainingen</h3><ul>${proposal.slice(0,10).map(s=>`<li>${safe(s.date)} · ${safe(s.title)}</li>`).join('')}</ul><p>De generator is een conservatief basisvoorstel. Hij houdt nog geen rekening met blessures of vakanties.</p>`;
+}
+$('previewPlan').onclick=generate;
+$('acceptPlan').onclick=async()=>{
+ if(!user||!proposal.length)return;
+ const mode=$('planMode').value;
+ const first=proposal[0].date,last=proposal.at(-1).date;
+ const old=mode==='replace'?sessions.filter(s=>s.date>=first&&s.date<=last&&!s.done):[];
+ if(!confirm(mode==='replace'?`Vervang ${old.length} niet-afgeronde trainingen tussen ${first} en ${last} door ${proposal.length} nieuwe trainingen? De oude trainingen worden eerst gearchiveerd.`:`Voeg ${proposal.length} trainingen toe naast de bestaande?`))return;
+ const button=$('acceptPlan');button.disabled=true;
+ try{
+  if(old.length){
+   const archiveId=`backup-${new Date().toISOString().replace(/[:.]/g,'-')}-${crypto.randomUUID()}`;
+   await setDoc(doc(db,'athletes',user.uid,'archives',archiveId),{createdAt:new Date().toISOString(),reason:'Nieuw trainingsvoorstel',start:first,end:last,sessions:old});
+  }
+  const ops=[...old.map(s=>({type:'delete',id:s.id})),...proposal.map(s=>({type:'set',item:s}))];
+  for(let i=0;i<ops.length;i+=400){const batch=writeBatch(db);for(const op of ops.slice(i,i+400)){
+   if(op.type==='delete')batch.delete(doc(userColl('sessions'),op.id));
+   else batch.set(doc(userColl('sessions'),op.item.id),op.item);
+  }await batch.commit();}
+  proposal=[];$('previewBox').textContent='Nieuw trainingsschema opgeslagen. Afgeronde trainingen zijn behouden. Je vindt het nieuwe schema onder Training.';show('training');
+ }catch(error){console.error(error);$('previewBox').textContent='Opslaan mislukt: '+error.message+'; controleer Firestore Rules. Het voorstel blijft beschikbaar.';button.disabled=false;}
+};
 $('accountButton').onclick=()=>user?show('profile'):$('loginDialog').showModal();$('closeLogin').onclick=()=>$('loginDialog').close();
 const configured=['apiKey','authDomain','projectId','appId'].every(k=>firebaseConfig[k]&&firebaseConfig[k]!=='VUL_IN');
 if(configured){try{const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,u=>{listeners.forEach(f=>f());listeners=[];user=u;profile={};goals=[];sessions=[];proposal=[];$('accountButton').textContent=u?'Mijn account':'Aanmelden';$('logout').hidden=!u;if(u){$('loginDialog').close();listeners.push(onSnapshot(userDoc(),snap=>{profile=snap.data()||{};fillProfile();renderHome();},err=>$('profileStatus').textContent=err.message));listeners.push(onSnapshot(userColl('goals'),snap=>{goals=snap.docs.map(d=>d.data());renderGoals();renderHome();},err=>alert('Doelen: '+err.message)));listeners.push(onSnapshot(userColl('sessions'),snap=>{sessions=snap.docs.map(d=>d.data());renderWeek();renderHome();},err=>alert('Trainingen: '+err.message)));}else{fillProfile();renderGoals();renderWeek();renderHome();}});}catch(err){$('authStatus').textContent='Firebase-initialisatie mislukt: '+err.message;}}
