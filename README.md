@@ -1,19 +1,34 @@
-# Endurance Coach - update trainingsplanning en vormgeving
+# Endurance Coach - modulaire versie
 
-## Bestanden uploaden
-Upload `index.html`, `app.js` en `exercise-1.png` t/m `exercise-5.png` naar de hoofdmap van je bestaande GitHub Pages repository. **Laat je bestaande `firebase-config.js` ongewijzigd staan.** Upload `firestore.rules` niet blind als je een gedeeld Firebase-project hebt: voeg de regel voor `archives` toe aan je bestaande regels.
+Dit is een **eenmalige overgang** van drie grote bestanden naar losse modules. De bestaande Firebase-configuratie, Firestore-paden (`athletes/{uid}`) en schermen blijven behouden. De app is geschikt voor GitHub Pages zonder buildstap.
 
-## Firebase Rules: belangrijk
-De vervangfunctie archiveert oude trainingen in `athletes/{uid}/archives/{archiveId}`. Dit vereist dat de ingelogde gebruiker daar mag schrijven. Als je de meegeleverde `firestore.rules` gebruikt, werkt dat. In een gedeelde Firestore-database moet je de nieuwe `archives`-toegang toevoegen zonder bestaande regels voor andere applicaties te verwijderen.
+## Installatie
+1. Maak eerst een back-up van de bestaande GitHub-repository en exporteer belangrijke Firestore-data.
+2. Pak de ZIP uit en upload **de hele mapstructuur** naar de root van de GitHub-repository, inclusief `css/` en `js/`. Een ZIP als één bestand uploaden werkt niet: de bestanden moeten uitgepakt in GitHub staan.
+3. Laat je bestaande Firebase-configuratie staan als die inmiddels is gewijzigd. De ZIP bevat de door jou aangeleverde configuratie.
+4. Controleer Firestore Rules. De meegeleverde regels zijn uitsluitend voor deze app; voeg ze samen met andere regels als je het Firebase-project deelt. Voor vervangen is `archives` nodig.
+5. GitHub Pages: Settings > Pages > Deploy from branch > main > /(root).
+6. Controleer op de website: aanmelden, profiel, doelen, voorstel, weekplanner, afvinken en synchronisatie op een tweede apparaat.
 
-## Nieuwe werking
-- De generator kijkt naar het toekomstige **A-hoofddoel**, anders naar het eerstvolgende B-doel. Er is geen limiet van 24 weken meer. B- en C-wedstrijden vóór het hoofddoel worden als tussendoel in het voorstel opgenomen.
-- Kies **Vervangen** om niet-afgeronde trainingen binnen de nieuwe planningsperiode te archiveren en daarna te vervangen. Afgeronde trainingen blijven behouden. Of kies **Toevoegen**.
-- Vervangen gebeurt pas na bevestiging. De bestaande gegevens in Firebase worden niet automatisch bij het uploaden van de website gewijzigd.
-- Het archief is een veiligheidskopie in Firestore. Herstellen vanuit het archief is nog niet als knop beschikbaar.
-- De app toont meer kleuraccenten en vijf oefenafbeeldingen in Profiel.
+## Modules en updates
+| Onderdeel | Bestand |
+| --- | --- |
+| Opstarten en navigatie | `js/app.js` |
+| Firebase verbinding | `js/core/firebase.js` |
+| Gedeelde gegevens | `js/core/state.js` |
+| Datums en hulpfuncties | `js/core/utils.js` |
+| Profiel en beschikbaarheid | `js/modules/profile.js` |
+| Wedstrijddoelen en voorstel | `js/modules/goals.js` |
+| Trainingsberekening | `js/modules/generator.js` |
+| Veilig vervangen in Firestore | `js/modules/storage.js` |
+| Weekplanner en bewerken | `js/modules/planner.js` |
+| Dashboard | `js/modules/dashboard.js` |
+| Vormgeving | `css/main.css` |
 
-## Beperkingen
-- De generator is een **basisvoorstel**, geen volledige coach: vakantieblokken, blessures en combinatiebelasting moeten nog handmatig worden gecontroleerd. Ook de progressie naar verschillende B-wedstrijden is voorlopig eenvoudig, geen volwaardige wedstrijdspecifieke periodisering.
-- Bij een uitzonderlijk lang plan of een netwerkstoring kan een vervanging in meerdere Firestore-batches plaatsvinden; maak voor belangrijke schema's vooraf een extra export of back-up.
-- Bestaande `firebase-config.js` en Firebase-gebruikers blijven behouden.
+Na deze eenmalige overgang kun je bijvoorbeeld alleen `js/modules/generator.js` vervangen.
+
+## Belangrijke beperkingen
+- De generator is nog een eenvoudige regelgebaseerde planning, geen volledig gepersonaliseerde triatlon-/marathoncoach. Vakantieperiodes en de volledige belasting rond meerdere wedstrijden worden nog niet optimaal verwerkt.
+- De vervangfunctie gebruikt **één atomaire Firestore-batch** en archiveert de oude niet-afgeronde trainingen. Bij meer dan 450 bewerkingen stopt de functie veilig met een melding en wijzigt niets. Bij zeer veel trainingen moet een toekomstige versie een servergestuurde migratie gebruiken.
+- Afgeronde trainingen blijven staan. Het archief heeft nog geen herstelknop.
+- Geen live Firebase-test uitgevoerd in deze omgeving. De generator is lokaal afzonderlijk getest.
