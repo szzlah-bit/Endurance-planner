@@ -1,12 +1,32 @@
 rules_version = '2';
+
 service cloud.firestore {
- match /databases/{database}/documents {
-  match /athletes/{uid} {
-   allow read, create, update, delete: if request.auth != null && request.auth.uid == uid;
-   match /{subcollection}/{itemId} {
-    allow read, create, update, delete: if request.auth != null && request.auth.uid == uid && subcollection in ['goals', 'sessions', 'archives'];
-   }
+  match /databases/{database}/documents {
+
+    match /athletes/{uid} {
+
+      // Alleen de eigenaar heeft toegang tot zijn profiel
+      allow read, create, update, delete:
+        if request.auth != null
+        && request.auth.uid == uid;
+
+      match /{subcollection}/{itemId} {
+
+        // Alleen toegang tot eigen doelen, trainingen en back-ups
+        allow read, create, update, delete:
+          if request.auth != null
+          && request.auth.uid == uid
+          && subcollection in [
+            'goals',
+            'sessions',
+            'archives'
+          ];
+      }
+    }
+
+    // Alle overige toegang blokkeren
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
-  match /{document=**} { allow read, write: if false; }
- }
 }
