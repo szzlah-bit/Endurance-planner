@@ -97,21 +97,25 @@ function generate(){
  planned.sort((a,b)=>a.date.localeCompare(b.date));
  proposal=planned;
  $('acceptPlan').disabled=!proposal.length;
- const old=sessions.filter(s=>s.date>=first&&s.date<=primary.date&&!s.done).length;
- $('previewBox').innerHTML=`<div class="notice"><b>Plan tot ${safe(primary.name)} op ${safe(primary.date)}</b><p>${weeks} weken · ${proposal.length} voorgestelde trainingen · ${milestones.length} tussendoelen.</p><p>${old} bestaande, niet-afgeronde trainingen in deze periode. Kies hierboven of je die wilt vervangen of het voorstel wilt toevoegen.</p><p>${warnings.length} trainingen passen niet binnen de opgegeven tijdslimieten.</p></div><h3>Eerste trainingen</h3><ul>${proposal.slice(0,10).map(s=>`<li>${safe(s.date)} · ${safe(s.title)}</li>`).join('')}</ul><p>De generator is een conservatief basisvoorstel. Hij houdt nog geen rekening met blessures of vakanties.</p>`;
+ const old=sessions.filter(s=>s.date>=today()&&!s.done).length;
+ $('previewBox').innerHTML=`<div class="notice"><b>Plan tot ${safe(primary.name)} op ${safe(primary.date)}</b><p>${weeks} weken · ${proposal.length} voorgestelde trainingen · ${milestones.length} tussendoelen.</p><p>${old} toekomstige, niet-afgeronde trainingen. Kies hierboven of je die wilt vervangen of het voorstel wilt toevoegen.</p><p>${warnings.length} trainingen passen niet binnen de opgegeven tijdslimieten.</p></div><h3>Eerste trainingen</h3><ul>${proposal.slice(0,10).map(s=>`<li>${safe(s.date)} · ${safe(s.title)}</li>`).join('')}</ul><p>De generator is een conservatief basisvoorstel. Hij houdt nog geen rekening met blessures of vakanties.</p>`;
 }
 $('previewPlan').onclick=generate;
 $('acceptPlan').onclick=async()=>{
  if(!user||!proposal.length)return;
  const mode=$('planMode').value;
- const first=proposal[0].date,last=proposal.at(-1).date;
- const old=mode==='replace'?sessions.filter(s=>s.date>=first&&s.date<=last&&!s.done):[];
- if(!confirm(mode==='replace'?`Vervang ${old.length} niet-afgeronde trainingen tussen ${first} en ${last} door ${proposal.length} nieuwe trainingen? De oude trainingen worden eerst gearchiveerd.`:`Voeg ${proposal.length} trainingen toe naast de bestaande?`))return;
+ const first=today(),last=proposal.at(-1).date;
+ const old=mode==='replace'?sessions.filter(s=>s.date>=first&&!s.done):[];
+ if(!confirm(mode==='replace'?`Vervang ${old.length} toekomstige niet-afgeronde trainingen vanaf ${first} door ${proposal.length} nieuwe trainingen? De oude trainingen worden eerst gearchiveerd.`:`Voeg ${proposal.length} trainingen toe naast de bestaande?`))return;
  const button=$('acceptPlan');button.disabled=true;
  try{
   if(old.length){
-   const archiveId=`backup-${new Date().toISOString().replace(/[:.]/g,'-')}-${crypto.randomUUID()}`;
-   await setDoc(doc(db,'athletes',user.uid,'archives',archiveId),{createdAt:new Date().toISOString(),reason:'Nieuw trainingsvoorstel',start:first,end:last,sessions:old});
+   const archiveId=`backup-${crypto.randomUUID()}`;
+   const parts=Math.ceil(old.length/75);
+   for(let i=0;i<parts;i++){
+    await setDoc(doc(db,'athletes',user.uid,'archives',`${archiveId}-part-${i}`),{createdAt:new Date().toISOString(),reason:'Nieuw trainingsvoorstel',sessions:old.slice(i*75,(i+1)*75)});
+   }
+   await setDoc(doc(db,'athletes',user.uid,'archives',archiveId),{createdAt:new Date().toISOString(),reason:'Nieuw trainingsvoorstel',start:first,end:last,count:old.length,parts});
   }
   const ops=[...old.map(s=>({type:'delete',id:s.id})),...proposal.map(s=>({type:'set',item:s}))];
   for(let i=0;i<ops.length;i+=400){const batch=writeBatch(db);for(const op of ops.slice(i,i+400)){
@@ -125,5 +129,5 @@ $('accountButton').onclick=()=>user?show('profile'):$('loginDialog').showModal()
 const configured=['apiKey','authDomain','projectId','appId'].every(k=>firebaseConfig[k]&&firebaseConfig[k]!=='VUL_IN');
 if(configured){try{const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,u=>{listeners.forEach(f=>f());listeners=[];user=u;profile={};goals=[];sessions=[];proposal=[];$('accountButton').textContent=u?'Mijn account':'Aanmelden';$('logout').hidden=!u;$('logoutTop').hidden=!u;if(u){$('loginDialog').close();listeners.push(onSnapshot(userDoc(),snap=>{profile=snap.data()||{};fillProfile();renderHome();},err=>$('profileStatus').textContent=err.message));listeners.push(onSnapshot(userColl('goals'),snap=>{goals=snap.docs.map(d=>d.data());renderGoals();renderHome();},err=>alert('Doelen: '+err.message)));listeners.push(onSnapshot(userColl('sessions'),snap=>{sessions=snap.docs.map(d=>d.data());renderWeek();renderHome();},err=>alert('Trainingen: '+err.message)));}else{fillProfile();renderGoals();renderWeek();renderHome();}});}catch(err){$('authStatus').textContent='Firebase-initialisatie mislukt: '+err.message;}}
 async function authenticate(register){if(!auth){$('authStatus').textContent='Vul eerst firebase-config.js in en publiceer via GitHub Pages.';return;}try{await setPersistence(auth,$('remember').checked?browserLocalPersistence:browserSessionPersistence);const email=$('email').value.trim(),password=$('password').value;if(register)await createUserWithEmailAndPassword(auth,email,password);else await signInWithEmailAndPassword(auth,email,password);$('password').value='';$('loginDialog').close();}catch(err){$('authStatus').textContent='Aanmelden mislukt: '+err.message;}}
-$('loginForm').onsubmit=e=>{e.preventDefault();authenticate(false);};$('register').onclick=()=>{if(!$('loginForm').reportValidity())return;authenticate(true);};$('logout').onclick=()=>auth&&signOut(auth);
+$('loginForm').onsubmit=e=>{e.preventDefault();authenticate(false);};$('register').onclick=()=>{if(!$('loginForm').reportValidity())return;authenticate(true);};$('logout').onclick=()=>auth&&signOut(auth);$('logoutTop').onclick=()=>auth&&signOut(auth);
 fillProfile();renderGoals();renderWeek();renderHome();
