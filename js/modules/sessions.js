@@ -4,9 +4,22 @@ import {setDoc, deleteDoc, userItem} from '../core/firebase.js';
 import {WORKOUTS, findWorkout, typical, levelOf} from './workouts.js';
 import {effortTexts} from './paces.js';
 import {askFeedback} from './coach.js';
+import {exercisesFor, exerciseCards} from './exercises.js';
 
 const actualText = a => [a.minutes && showMinutes(a.minutes), a.km && `${showKm(a.km)} km`, a.hr && `gemiddeld ${a.hr} bpm`].filter(Boolean).join(', ');
 let chosenWorkout = null;
+const opened = new Set(); // welke trainingen hun oefeningen tonen, ook nadat de lijst opnieuw is getekend
+
+const exercisesIn = x => ['strength', 'plyo'].includes(x.kind) ? exercisesFor(findWorkout(x.workout)?.exercises, x.details) : [];
+const exerciseBlock = x => {
+  const list = exercisesIn(x);
+  return list.length ? `<details class="session-exercises" data-exercises="${safe(x.id)}" ${opened.has(x.id) ? 'open' : ''}><summary>${list.length === 1 ? 'Bekijk de oefening' : `Bekijk de ${list.length} oefeningen`}</summary>${exerciseCards(list)}</details>` : '';
+};
+function showExercises() {
+  const list = exercisesIn({kind: $('sessionKind').value, workout: chosenWorkout, details: $('sessionDetails').value});
+  $('sessionExercises').hidden = !list.length;
+  $('sessionExercises').innerHTML = list.length ? `<h3>Oefeningen</h3>${exerciseCards(list)}` : '';
+}
 
 // Een training als regel; gebruikt op Home en in de weekplanner.
 export const sessionRow = x => `<article class="session ${safe(x.kind)}${x.done ? ' done' : ''}">
@@ -18,7 +31,7 @@ export const sessionRow = x => `<article class="session ${safe(x.kind)}${x.done 
     ${x.actual ? `<span class="session-actual">Gedaan: ${safe(actualText(x.actual))}</span>` : ''}
     ${x.rpe || x.pain ? `<span class="session-details">${[x.rpe && `Zwaarte ${Number(x.rpe)} van 10`, x.pain && (Number(x.pain) > 1 ? 'veel pijn' : 'een beetje pijn')].filter(Boolean).join(', ')}</span>` : ''}
     ${x.notes ? `<span class="session-details note">Notitie: ${safe(x.notes)}</span>` : ''}
-  </button>${x.done && !x.rpe && x.date <= today() && x.date >= shift(today(), -3) ? `<button type="button" class="quiet ask" data-feedback="${safe(x.id)}">Hoe zwaar was het?</button>` : ''}</article>`;
+  </button>${exerciseBlock(x)}${x.done && !x.rpe && x.date <= today() && x.date >= shift(today(), -3) ? `<button type="button" class="quiet ask" data-feedback="${safe(x.id)}">Hoe zwaar was het?</button>` : ''}</article>`;
 
 function fillWorkouts(kind, selected = '') {
   const list = WORKOUTS.filter(w => w.kind === kind), liked = s.profile.favorites || [];
@@ -29,11 +42,12 @@ function fillWorkouts(kind, selected = '') {
 function useWorkout(id) {
   chosenWorkout = id || null;
   const w = findWorkout(id);
-  if (!w) return;
+  if (!w) return showExercises();
   const made = typical(w, effortTexts(s.profile), levelOf(s.profile.experience));
   $('sessionTitle').value = w.title;
   $('sessionDetails').value = made.details;
   $('sessionMinutes').value = made.minutes;
+  showExercises();
 }
 
 export function openSession(id, date = today(), workout = null) {
@@ -55,7 +69,9 @@ export function openSession(id, date = today(), workout = null) {
   fillWorkouts($('sessionKind').value, chosenWorkout);
   if (workout) useWorkout(workout);
   $('deleteSession').hidden = !x;
+  showExercises();
   $('sessionDialog').showModal();
+  $('sessionDialog').scrollTop = 0;
 }
 
 // Firestore verwerkt de wijziging direct lokaal en stuurt hem door zodra er verbinding is.
@@ -74,7 +90,12 @@ export function initSessions() {
     const button = e.target.closest('[data-edit]');
     if (button) openSession(button.dataset.edit);
   });
-  $('sessionKind').onchange = () => { chosenWorkout = null; fillWorkouts($('sessionKind').value); };
+  $('sessionKind').onchange = () => { chosenWorkout = null; fillWorkouts($('sessionKind').value); showExercises(); };
+  $('sessionDetails').onchange = showExercises;
+  document.addEventListener('toggle', e => {
+    const id = e.target.dataset?.exercises;
+    if (id) e.target.open ? opened.add(id) : opened.delete(id);
+  }, true);
   $('sessionWorkout').onchange = () => useWorkout($('sessionWorkout').value);
   $('closeSession').onclick = () => $('sessionDialog').close();
   $('sessionForm').onsubmit = e => {

@@ -224,9 +224,6 @@ ol,ul{margin:0}
 .exercise-pic{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:8px;margin-bottom:8px}
 .exercise-pic svg{display:block;width:100%;height:auto}
 .exercise ol{padding-left:20px;margin-top:4px}
-.fig *{fill:none;stroke:var(--deep);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
-.fig circle{fill:var(--deep);stroke:none}
-.fig .back{stroke:#8FB3CB}.fig .trunk{stroke-width:9}
 .floor{stroke:var(--line);stroke-width:2}.prop{fill:#E3EAEE;stroke:#9FB2BE}.prop-line{stroke:var(--red);stroke-width:2}
 .filebutton{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:6px;background:var(--action);color:#fff;font-size:17px;cursor:pointer;position:relative;overflow:hidden}
 .filebutton input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
@@ -275,3 +272,18 @@ main>section{scroll-margin-top:400px}
 .proposal .plain li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px}
 .proposal .plain li>span{min-width:0}
 #garminResult .notice{margin-bottom:12px}
+
+/* Oefeningen in een training */
+.prop-top{stroke:#7F95A3;stroke-width:2}
+.session-exercises{flex-basis:100%;border-top:1px solid var(--line);padding:0 12px}
+.session-exercises[open]{padding-bottom:14px}
+.session-exercises+.ask{padding-left:12px}
+.exercise-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:18px;margin-top:6px}
+.exercise-cards h4{font-size:18px;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
+.exercise-cards h4 span{color:var(--sport,var(--action));font-weight:700}
+.exercise-cards ol{font-size:16px;line-height:1.4}
+.session-exercises .exercise-pic,.workout .exercise-pic{border:0;background:var(--ground)}
+.session.done .exercise-pic{background:#fff}
+.workout details .exercise-cards{margin:12px 0}
+.dialog-exercises h3{margin:4px 0 8px}
+@media(min-width:1080px){.day .session-exercises{padding:0 8px}.day .session-exercises summary{font-size:16px}}
