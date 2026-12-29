@@ -1,42 +1,111 @@
-import {today,parse,monday,shift,defaultAvailability} from '../core/utils.js';
-// Pure computation: no DOM, no Firebase. Each output has a stable plan ID.
-export function generatePlan({profile,goals,startDate=today()}){
- const future=goals.filter(g=>g.date>=startDate).sort((a,b)=>a.date.localeCompare(b.date));
- const primary=future.find(g=>g.priority==='A')||future.find(g=>g.priority==='B');
- if(!primary)throw Error('Voeg eerst een toekomstig A- of B-doel toe.');
- const horizon=Math.round((parse(primary.date)-parse(startDate))/86400000);
- if(horizon<28)throw Error('Het hoofddoel ligt minder dan vier weken weg.');
- const first=monday(startDate),last=monday(primary.date),weeks=Math.floor((parse(last)-parse(first))/604800000)+1;
- const milestones=future.filter(g=>g.date<=primary.date&&g.id!==primary.id);
- const a=profile.availability||defaultAvailability(),runHr=Number(profile.runHr)||180,bikeHr=Number(profile.bikeHr)||175,ftp=Number(profile.ftp)||0;
- const runZ2=`Z2 ${Math.round(runHr*.65)}-${Math.round(runHr*.75)} bpm`,bikeZ2=`Z2 ${Math.round(bikeHr*.65)}-${Math.round(bikeHr*.75)} bpm`;
- const baseKm=Math.max(10,Math.min(65,Number(profile.runKm)||20)),planned=[],warnings=[],occupied=new Set();
- const add=(day,kind,title,details,minutes,w)=>{
-  if(!day||!Number.isInteger(day.i))return;
-  const date=shift(first,w*7+day.i);
-  if(date>primary.date||date<startDate||occupied.has(`${date}|${kind}`))return;
-  if(day.minutes<minutes){warnings.push(`${date}: ${title} past niet in ${day.minutes} min.`);return;}
-  planned.push({id:crypto.randomUUID(),date,kind,title,details,done:false,notes:'',generated:true});occupied.add(`${date}|${kind}`);
- };
- for(let w=0;w<weeks;w++){
-  const ws=shift(first,w*7),remaining=Math.max(0,Math.ceil((parse(primary.date)-parse(ws))/604800000));
-  const taper=remaining<=2,recovery=w%4===3,phase=taper?'Afbouw':remaining<=8?'Wedstrijdspecifiek':remaining<=16?'Opbouw':'Basis';
-  const km=Math.round(baseKm*(taper?.55:recovery?.75:Math.min(1.5,1+w*.018)));
-  const days=a.map((d,i)=>({...d,i})).filter(d=>d.minutes>=20);
-  const runners=days.filter(d=>d.sports.includes('run')),bikers=days.filter(d=>d.sports.includes('bike')),swimmers=days.filter(d=>d.sports.includes('swim')),strength=days.filter(d=>d.sports.includes('strength'));
-  const milestone=milestones.find(g=>g.date>=ws&&g.date<=shift(ws,6));
-  if(milestone)planned.push({id:crypto.randomUUID(),date:milestone.date,kind:'race',title:milestone.name,details:`Tussendoel ${milestone.priority}: ${milestone.type}, ${milestone.target||'op gevoel'}. Plan herstel.`,done:false,notes:'',generated:true});
-  const long=runners.at(-1);
-  if(long){const longKm=Math.min(primary.type==='10k'?14:primary.type==='half'?22:32,Math.max(6,Math.round(km*.34))),duration=Math.round(longKm*(profile.experience==='advanced'?5.5:6.3)),longDate=shift(first,w*7+long.i);
-   if(!milestone||Math.abs((parse(milestone.date)-parse(longDate))/86400000)>2)add(long,'run',`${phase}: lange duurloop ${longKm} km`,`Rustig, ${runZ2}; circa ${duration} min.`,duration,w);
-   const other=runners.filter(d=>d.i!==long.i);
-   if(other.length){const quality=!recovery&&!taper&&!milestone&&w>1;add(other[0],'run',quality?`${phase}: tempoblokken`:'Rustige duurloop',quality?'10 min inlopen, 3 x 6 min stevig maar beheerst, 3 min rustig, uitlopen.':'40-50 min rustig, '+runZ2,quality?55:45,w);}
-   for(const d of other.slice(1,3))add(d,'run',`${phase}: rustige duurloop`,`35-50 min ${runZ2}`,45,w);
+import {today, monday, shift, daysBetween, defaultAvailability} from '../core/utils.js';
+
+// Alleen rekenwerk: geen scherm, geen Firebase.
+const MAX_LONG_KM = {'10k': 14, half: 22, marathon: 32, '70.3': 22};
+const REST_DAYS_AFTER = {'10k': 1, half: 2, '70.3': 4, marathon: 7};
+const PACE = {beginner: 7, intermediate: 6.3, advanced: 5.5}; // minuten per km, rustig tempo
+const MIN_SESSION = 20;
+
+/**
+ * Regels:
+ * - de som van alle trainingen op een dag blijft binnen de opgegeven tijd;
+ * - op een wedstrijddag en de dag ervoor staat geen training, na een wedstrijd volgen rustdagen;
+ * - past de lange duurloop niet in de tijd, dan wordt hij korter in plaats van geschrapt.
+ */
+export function generatePlan({profile, goals, completed = [], startDate = today()}) {
+  const future = goals.filter(g => g.date >= startDate).sort((a, b) => a.date.localeCompare(b.date));
+  const primary = future.find(g => g.priority === 'A') || future.find(g => g.priority === 'B');
+  if (!primary) throw Error('Voeg eerst een A- of B-wedstrijd in de toekomst toe.');
+  if (daysBetween(startDate, primary.date) < 28) throw Error('Deze wedstrijd is over minder dan vier weken. Kies een latere wedstrijd of plan de laatste weken zelf.');
+
+  const first = monday(startDate);
+  const weeks = daysBetween(first, monday(primary.date)) / 7 + 1;
+  const races = future.filter(g => g.date <= primary.date);
+  const availability = profile.availability || defaultAvailability();
+  const runHr = Number(profile.runHr) || 180, bikeHr = Number(profile.bikeHr) || 175, ftp = Number(profile.ftp) || 0;
+  const runZ2 = `${Math.round(runHr * .65)}-${Math.round(runHr * .75)} bpm`;
+  const bikeZ2 = `${Math.round(bikeHr * .65)}-${Math.round(bikeHr * .75)} bpm${ftp ? `, ${Math.round(ftp * .56)}-${Math.round(ftp * .7)} watt` : ''}`;
+  const baseKm = Math.max(10, Math.min(65, Number(profile.runKm) || 20));
+  const pace = PACE[profile.experience] || PACE.intermediate;
+
+  const blocked = new Set();
+  for (const race of races) {
+    const after = REST_DAYS_AFTER[race.type] ?? 1;
+    for (let i = -1; i <= after; i++) blocked.add(shift(race.date, i));
   }
-  const tri=primary.type==='70.3'||milestones.some(g=>g.type==='70.3'&&g.date>=ws);
-  if(tri){for(const d of bikers.slice(0,2))add(d,'bike',`${phase}: duurfietsen`,`${bikeZ2}; ${ftp?Math.round(ftp*.56)+'-'+Math.round(ftp*.7)+' W; ':''}rustig fietsen.`,Math.min(d.minutes,remaining<=8?180:90),w);for(const d of swimmers.slice(0,2))add(d,'swim',`${phase}: zwemmen`,'1.200-2.500 m techniek en rustige duur, RPE 2-4.',Math.min(d.minutes,60),w);}else if(bikers.length)add(bikers[0],'bike','Rustige fietsduur',`45-75 min ${bikeZ2}`,Math.min(bikers[0].minutes,60),w);
-  if(strength.length)add(strength[0],'strength','Loopgerichte kracht','25-30 min split squat, kuit, heupstabiliteit, dead bug en zijplank.',Math.min(strength[0].minutes,30),w);
- }
- planned.push({id:crypto.randomUUID(),date:primary.date,kind:'race',title:primary.name,details:`HOOFDDOEL ${primary.priority}: ${primary.type}. Richttijd ${primary.target||'niet ingevuld'}.`,done:false,notes:'',generated:true});
- return {primary,milestones,weeks,warnings,sessions:planned.sort((a,b)=>a.date.localeCompare(b.date)),start:first,end:primary.date};
+  const alreadyDone = new Set(completed.filter(s => s.done).map(s => `${s.date}|${s.kind}`));
+
+  const sessions = [], warnings = [];
+  const push = (date, kind, title, details, minutes, phase) => sessions.push({
+    id: crypto.randomUUID(), date, kind, title, details, minutes, phase, done: false, notes: '', generated: true
+  });
+
+  for (let w = 0; w < weeks; w++) {
+    const weekStart = shift(first, w * 7), weekEnd = shift(weekStart, 6);
+    const remaining = Math.ceil(daysBetween(weekStart, primary.date) / 7);
+    const taper = remaining <= 2, recovery = !taper && w % 4 === 3;
+    const phase = taper ? 'Afbouw' : remaining <= 8 ? 'Wedstrijdspecifiek' : remaining <= 16 ? 'Opbouw' : 'Basis';
+    const weekKm = Math.round(baseKm * (taper ? .55 : recovery ? .75 : Math.min(1.5, 1 + w * .018)));
+    const raceThisWeek = races.some(g => g.date >= weekStart && g.date <= weekEnd);
+    const triathlon = races.some(g => g.type === '70.3' && g.date >= weekStart);
+
+    const days = availability.map((d, i) => ({...d, i, date: shift(weekStart, i), left: Number(d.minutes) || 0, kinds: new Set()}))
+      .filter(d => d.left >= MIN_SESSION && d.date >= startDate && d.date < primary.date && !blocked.has(d.date));
+    const forSport = kind => days.filter(d => d.sports.includes(kind));
+    const add = (day, kind, title, details, minutes) => {
+      if (day.left < minutes || day.kinds.has(kind) || alreadyDone.has(`${day.date}|${kind}`)) return false;
+      push(day.date, kind, title, details, minutes, phase);
+      day.left -= minutes;
+      day.kinds.add(kind);
+      return true;
+    };
+
+    // Lange duurloop op de loopdag met de meeste tijd; bij gelijke tijd de laatste van de week.
+    const runners = forSport('run');
+    const long = runners.reduce((best, d) => !best || d.left >= best.left ? d : best, null);
+    if (long) {
+      const wanted = Math.min(MAX_LONG_KM[primary.type] ?? 22, Math.max(6, Math.round(weekKm * .34)));
+      const km = Math.min(wanted, Math.floor(long.left / pace));
+      if (km < wanted) warnings.push(`${long.date}: lange duurloop ingekort van ${wanted} naar ${km} km (${long.left} min beschikbaar).`);
+      if (km >= 3) add(long, 'run', `Lange duurloop ${km} km`, `Rustig praattempo, hartslag ${runZ2}. Verkort bij vermoeidheid.`, Math.round(km * pace));
+      const others = runners.filter(d => d !== long);
+      others.slice(0, 3).forEach((d, n) => {
+        const quality = n === 0 && !recovery && !taper && !raceThisWeek && w > 1 && d.left >= 50;
+        if (quality) {
+          add(d, 'run', 'Tempoblokken', '10 min inlopen, 3 x 6 min stevig maar beheerst met 3 min rustig ertussen, 10 min uitlopen. Blijf onder je drempel.', 50);
+        } else {
+          add(d, 'run', 'Rustige duurloop', `Ontspannen tempo, hartslag ${runZ2}.`, Math.min(45, d.left));
+        }
+      });
+    }
+
+    if (triathlon) {
+      const bricks = forSport('brick').sort((a, b) => b.left - a.left);
+      if (bricks[0]?.left >= 60 && remaining <= 8 && !recovery) {
+        const total = Math.min(bricks[0].left, taper ? 75 : 150), run = Math.round(total * .2 / 5) * 5;
+        add(bricks[0], 'brick', 'Koppeltraining fietsen en lopen', `${total - run} min fietsen (${bikeZ2}), direct gevolgd door ${run} min rustig lopen.`, total);
+      }
+      const riders = forSport('bike').sort((a, b) => b.left - a.left);
+      const longRide = riders[0];
+      if (longRide) add(longRide, 'bike', 'Lange duurrit', `Rustig fietsen, ${bikeZ2}. Oefen met eten en drinken.`, Math.min(longRide.left, taper ? 60 : remaining <= 8 ? 180 : 120));
+      for (const d of forSport('swim').slice(0, 2)) add(d, 'swim', 'Zwemmen', 'Techniek en rustige duur, 1.200 tot 2.500 m. Inspanning 2 tot 4 van 10.', Math.min(d.left, 60));
+      const second = forSport('bike').filter(d => d !== longRide && d.left >= 30)[0];
+      if (second) add(second, 'bike', 'Rustige duurrit', `Rustig fietsen, ${bikeZ2}.`, Math.min(second.left, 90));
+    } else {
+      const ride = forSport('bike').sort((a, b) => b.left - a.left)[0];
+      if (ride) add(ride, 'bike', 'Rustige duurrit', `Rustig fietsen, ${bikeZ2}.`, Math.min(ride.left, 60));
+    }
+
+    const strength = forSport('strength')[0];
+    if (strength && !(taper && raceThisWeek)) add(strength, 'strength', 'Loopgerichte kracht', 'Split squat, kuiten, heupstabiliteit, dead bug en zijplank. Zie de oefeningen onder Profiel.', Math.min(strength.left, 30));
+    const rest = forSport('recovery').find(d => !d.kinds.size);
+    if (rest) add(rest, 'recovery', 'Actief herstel', 'Wandelen, losfietsen of mobiliteit. Het mag geen moeite kosten.', Math.min(rest.left, 30));
+  }
+
+  for (const race of races) {
+    push(race.date, 'race', race.name,
+      `${race === primary ? 'Hoofddoel' : 'Tussendoel'}. ${race.target ? `Richttijd ${race.target}.` : 'Op gevoel.'}`, 0, 'Wedstrijd');
+  }
+  sessions.sort((a, b) => a.date.localeCompare(b.date));
+  return {primary, milestones: races.filter(g => g !== primary), weeks, warnings, sessions, start: startDate, end: primary.date};
 }

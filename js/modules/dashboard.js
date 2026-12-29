@@ -1,3 +1,65 @@
-import {$,safe,today,monday,shift} from '../core/utils.js';
+import {$, safe, today, monday, shift, daysBetween, showDate, showMinutes, minutesOf, weekNumber} from '../core/utils.js';
 import {state as s} from '../core/state.js';
-export function renderHome(){const upcoming=s.goals.filter(g=>g.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0],start=monday(today()),end=shift(start,6),ws=s.sessions.filter(x=>x.date>=start&&x.date<=end);$('welcome').textContent=s.user?`Welkom ${s.profile.name||s.user.email}.`:'Welkom! Maak een account aan om je persoonlijke schema te bewaren.';$('homeStats').innerHTML=`<div class="panel"><b>Volgende wedstrijd</b><p>${safe(upcoming?.name||'Nog geen wedstrijd')}</p><span class="status">${safe(upcoming?.date||'')}</span></div><div class="panel"><b>Deze week</b><p>${ws.length} trainingen</p></div><div class="panel"><b>Afgerond</b><p>${ws.filter(x=>x.done).length} / ${ws.length}</p></div>`;$('homeTip').textContent=s.sessions.length?'Bekijk je trainingen onder Training. Wijzigingen worden automatisch opgeslagen.':'Vul je profiel in, voeg een wedstrijd toe en maak een trainingsvoorstel.';}
+import {sessionRow} from './sessions.js';
+
+const sum = list => list.reduce((n, x) => n + minutesOf(x), 0);
+
+// Elke staaf is een trainingsweek op weg naar de wedstrijd: hoogte = geplande tijd, gevuld = afgerond.
+function seasonBand(race) {
+  const thisWeek = monday(today()), last = monday(race.date);
+  const earliest = s.sessions.map(x => x.date).filter(d => d >= shift(thisWeek, -84)).sort()[0] || thisWeek;
+  let start = monday(earliest < thisWeek ? earliest : thisWeek);
+  const weeks = [];
+  for (let w = start; w <= last && weeks.length < 60; w = shift(w, 7)) {
+    const list = s.sessions.filter(x => x.date >= w && x.date <= shift(w, 6));
+    weeks.push({w, planned: sum(list), done: sum(list.filter(x => x.done)), race: s.goals.some(g => g.date >= w && g.date <= shift(w, 6))});
+  }
+  const max = Math.max(...weeks.map(x => x.planned));
+  if (!max || weeks.length < 2) return '';
+  return `<div class="band" role="group" aria-label="Trainingsweken tot ${safe(race.name)}">${weeks.map(x => {
+    const label = `Week ${weekNumber(x.w)}: ${showMinutes(x.planned)} gepland, ${showMinutes(x.done)} afgerond${x.race ? ', wedstrijd' : ''}`;
+    return `<button type="button" data-week="${x.w}" class="${x.w === thisWeek ? 'now' : ''}${x.race ? ' race' : ''}" title="${label}" aria-label="${label}">
+      <i style="height:${Math.max(4, Math.round(x.planned / max * 100))}%"><u style="height:${x.planned ? Math.round(x.done / x.planned * 100) : 0}%"></u></i></button>`;
+  }).join('')}</div>
+  <div class="band-legend"><span>${showDate(weeks[0].w, {day: 'numeric', month: 'short'})}</span><span>Trainingstijd per week</span><span>${showDate(race.date, {day: 'numeric', month: 'short'})}</span></div>`;
+}
+
+export function renderHome() {
+  const now = today();
+  const upcoming = s.goals.filter(g => g.date >= now).sort((a, b) => a.date.localeCompare(b.date));
+  const race = upcoming.find(g => g.priority === 'A') || upcoming[0];
+  const days = race && daysBetween(now, race.date);
+  const next = upcoming[0] !== race ? upcoming[0] : null;
+
+  $('hero').innerHTML = race
+    ? `<p class="hero-count">${days === 0 ? 'Vandaag' : days === 1 ? 'Morgen' : `Nog ${days} dagen`}</p>
+       <h1>${safe(race.name)}</h1>
+       <p>${showDate(race.date, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}${race.target ? `, richttijd ${safe(race.target)}` : ''}</p>
+       ${next ? `<p>Eerst: ${safe(next.name)} op ${showDate(next.date)}</p>` : ''}${seasonBand(race)}`
+    : s.user
+      ? `<h1>Waar train je voor?</h1><p>Voeg een wedstrijd toe en laat je schema maken.</p><button type="button" class="light" data-go="goals">Wedstrijd toevoegen</button>`
+      : `<h1>Van vandaag tot de startstreep</h1><p>Kies je wedstrijd en geef aan wanneer je kunt trainen. Je krijgt een weekschema dat daarbij past.</p><button type="button" class="light" data-login>Inloggen of registreren</button>`;
+
+  $('homeBody').hidden = !s.user;
+  if (!s.user) return;
+  const list = s.sessions.filter(x => x.date === now);
+  const coming = s.sessions.filter(x => x.date > now && !x.done).sort((a, b) => a.date.localeCompare(b.date))[0];
+  $('todayDate').textContent = showDate(now, {weekday: 'long', day: 'numeric', month: 'long'});
+  $('todayList').innerHTML = list.map(sessionRow).join('') || '<p class="rest">Geen training vandaag.</p>';
+  $('nextUp').innerHTML = coming ? `<h2>Hierna, ${showDate(coming.date, {weekday: 'long', day: 'numeric', month: 'long'})}</h2>${sessionRow(coming)}`
+    : race && !s.sessions.some(x => x.date >= now) ? '<h2>Je hebt nog geen schema</h2><button type="button" class="primary" data-go="goals">Schema maken</button>' : '';
+  const start = monday(now), week = s.sessions.filter(x => x.date >= start && x.date <= shift(start, 6)), done = week.filter(x => x.done);
+  $('weekSummary').innerHTML = week.length
+    ? `<progress max="${week.length}" value="${done.length}" aria-label="Trainingen afgerond deze week"></progress>
+       <p>${done.length} van ${week.length} trainingen afgerond, ${showMinutes(sum(done))} van ${showMinutes(sum(week))}.</p>`
+    : '<p class="rest">Nog niets gepland deze week.</p>';
+}
+
+export function initDashboard() {
+  $('home').addEventListener('click', e => {
+    const week = e.target.closest('[data-week]'), go = e.target.closest('[data-go]');
+    if (week) { s.week = week.dataset.week; s.show('training'); }
+    if (go) s.show(go.dataset.go);
+    if (e.target.closest('[data-login]')) s.requireLogin();
+  });
+}
