@@ -1,6 +1,33 @@
-import {$,safe,DAYS,today,shift,weekNumber} from '../core/utils.js';
+import {$, DAYS, DAY_NAMES, today, monday, shift, showDate, showMinutes, weekNumber, minutesOf} from '../core/utils.js';
 import {state as s} from '../core/state.js';
-import {doc,setDoc,deleteDoc,userCollection} from '../core/firebase.js';
-export function renderWeek(){$('weekLabel').textContent=`${weekNumber(s.week)} · ${new Date(s.week+'T12:00:00Z').toLocaleDateString('nl-NL',{day:'numeric',month:'short',timeZone:'UTC'})} t/m ${new Date(shift(s.week,6)+'T12:00:00Z').toLocaleDateString('nl-NL',{day:'numeric',month:'short',timeZone:'UTC'})}`;$('trainingStatus').textContent=s.user?'Tik op Bewerken of vink een training af.':'Log in om trainingen op te slaan.';$('weekGrid').innerHTML=DAYS.map((name,i)=>{const d=shift(s.week,i),list=s.sessions.filter(x=>x.date===d);return `<div class="day"><div class="dayhead">${name} ${d.slice(8,10)}</div>${list.map(x=>`<article class="session ${safe(x.kind)} ${x.done?'done':''}"><label class="check"><input type="checkbox" data-check="${safe(x.id)}" ${x.done?'checked':''} ${!s.user?'disabled':''}> Klaar</label><h4>${safe(x.title)}</h4><p>${safe(x.details)}</p>${x.notes?`<p>Notitie: ${safe(x.notes)}</p>`:''}<button data-edit="${safe(x.id)}">Bewerken</button></article>`).join('')||'<span class="status">Vrij</span>'}</div>`;}).join('');$('weekGrid').querySelectorAll('[data-check]').forEach(el=>el.onchange=async()=>{const x=s.sessions.find(v=>v.id===el.dataset.check);try{await setDoc(doc(userCollection(s,'sessions'),x.id),{...x,done:el.checked});}catch(e){alert(e.message);renderWeek();}});$('weekGrid').querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>editSession(el.dataset.edit));}
-function editSession(id){if(!s.requireLogin())return;const x=s.sessions.find(v=>v.id===id);$('sessionId').value=x?.id||'';$('sessionDate').value=x?.date||today();$('sessionKind').value=x?.kind||'run';$('sessionTitle').value=x?.title||'';$('sessionDetails').value=x?.details||'';$('sessionNotes').value=x?.notes||'';$('sessionDone').checked=!!x?.done;$('deleteSession').disabled=!x;$('sessionDialog').showModal();}
-export function initPlanner(){$('prevWeek').onclick=()=>{s.week=shift(s.week,-7);renderWeek();};$('nextWeek').onclick=()=>{s.week=shift(s.week,7);renderWeek();};$('currentWeek').onclick=()=>{s.week=shift(today(),-((new Date(today()+'T12:00:00Z').getUTCDay()+6)%7));renderWeek();};$('addSession').onclick=()=>editSession(null);$('closeSession').onclick=()=>$('sessionDialog').close();$('sessionForm').onsubmit=async e=>{e.preventDefault();if(!s.requireLogin())return;const x={id:$('sessionId').value||crypto.randomUUID(),date:$('sessionDate').value,kind:$('sessionKind').value,title:$('sessionTitle').value.trim(),details:$('sessionDetails').value.trim(),notes:$('sessionNotes').value.trim(),done:$('sessionDone').checked};try{await setDoc(doc(userCollection(s,'sessions'),x.id),x);$('sessionDialog').close();}catch(err){alert(err.message);}};$('deleteSession').onclick=async()=>{const id=$('sessionId').value;if(!id||!confirm('Training verwijderen?'))return;try{await deleteDoc(doc(userCollection(s,'sessions'),id));$('sessionDialog').close();}catch(e){alert(e.message);}};}
+import {sessionRow, openSession} from './sessions.js';
+
+export function renderWeek() {
+  const end = shift(s.week, 6), week = s.sessions.filter(x => x.date >= s.week && x.date <= end);
+  const total = week.reduce((n, x) => n + minutesOf(x), 0);
+  $('weekLabel').textContent = `Week ${weekNumber(s.week)}`;
+  $('weekRange').textContent = `${showDate(s.week, {day: 'numeric', month: 'short'})} t/m ${showDate(end, {day: 'numeric', month: 'short', year: 'numeric'})}`;
+  $('currentWeek').hidden = s.week === monday(today());
+  $('trainingStatus').textContent = !s.user ? 'Log in om je trainingen te zien.'
+    : week.length ? `${week.filter(x => x.done).length} van ${week.length} trainingen afgerond, ${showMinutes(total)} gepland.`
+    : 'Nog niets gepland deze week.';
+  $('weekGrid').innerHTML = DAYS.map((name, i) => {
+    const date = shift(s.week, i), list = week.filter(x => x.date === date);
+    return `<section class="day${date === today() ? ' today' : ''}${date < today() ? ' past' : ''}" aria-label="${DAY_NAMES[i]}">
+      <h3 class="dayhead"><span>${name}</span> <b>${Number(date.slice(8))}</b></h3>
+      <div class="daylist">${list.map(sessionRow).join('') || '<p class="rest">Vrij</p>'}</div>
+      <button type="button" class="add-day" data-add="${date}" aria-label="Training toevoegen op ${DAY_NAMES[i].toLowerCase()}">+</button>
+    </section>`;
+  }).join('');
+}
+
+export function initPlanner() {
+  const go = week => { s.week = week; renderWeek(); };
+  $('prevWeek').onclick = () => go(shift(s.week, -7));
+  $('nextWeek').onclick = () => go(shift(s.week, 7));
+  $('currentWeek').onclick = () => go(monday(today()));
+  $('weekGrid').addEventListener('click', e => {
+    const button = e.target.closest('[data-add]');
+    if (button) openSession(null, button.dataset.add);
+  });
+}
