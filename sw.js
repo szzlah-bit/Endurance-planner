@@ -1,5 +1,5 @@
 // Zorgt dat de app ook zonder bereik opent. Met verbinding komt altijd de nieuwste versie van de server.
-const CACHE = 'endurance-coach-2';
+const CACHE = 'endurance-coach-3';
 const FILES = ['./', 'index.html', 'privacy.html', 'css/main.css', 'manifest.webmanifest', 'firebase-config.js', 'app-config.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-semi-condensed-latin-600-normal.woff2', 'fonts/barlow-semi-condensed-latin-700-normal.woff2',
   'img/icon-180.png', 'img/icon-512.png', 'js/app.js', 'js/core/firebase.js', 'js/core/state.js', 'js/core/utils.js',

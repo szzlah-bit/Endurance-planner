@@ -3,7 +3,7 @@ import {state as s} from '../core/state.js';
 import {setDoc, userDoc} from '../core/firebase.js';
 import {WORKOUTS, typical, levelOf} from './workouts.js';
 import {effortTexts} from './paces.js';
-import {EXERCISES, drawExercise} from './exercises.js';
+import {EXERCISES, drawExercise, exercisesFor, exerciseCards} from './exercises.js';
 import {openSession} from './sessions.js';
 
 const GROUPS = {'run-easy': 'Rustige duurlopen', 'run-long': 'Lange duurlopen', 'run-quality': 'Interval en tempo', 'bike-easy': 'Fietsen', 'bike-long': 'Lange ritten', swim: 'Zwemmen', strength: 'Kracht', plyo: 'Plyometrie', brick: 'Koppeltraining', recovery: 'Herstel'};
@@ -19,7 +19,7 @@ export function renderLibrary() {
       return `<li class="session ${w.kind}"><div class="workout">
         <label class="like"><input type="checkbox" data-like="${w.id}" ${liked.includes(w.id) ? 'checked' : ''} aria-label="${safe(w.title)} vind ik prettig"><span>Prettig</span></label>
         <b class="session-title">${safe(w.title)}</b><p>${safe(w.about)}${(w.level ?? 0) > level ? ' Voor lopers met meer ervaring; komt niet vanzelf in jouw schema.' : ''}</p>
-        <details data-id="${w.id}" ${open.has(w.id) ? 'open' : ''}><summary>Voorbeeld, ${showMinutes(made.minutes)}</summary><p>${safe(made.details)}</p></details>
+        <details data-id="${w.id}" ${open.has(w.id) ? 'open' : ''}><summary>Voorbeeld, ${showMinutes(made.minutes)}</summary><p>${safe(made.details)}</p>${w.exercises ? exerciseCards(exercisesFor(w.exercises, made.details)) : ''}</details>
         <button type="button" class="quiet" data-plan="${w.id}">Inplannen</button></div></li>`;
     }).join('')}</ul>` : '';
   }).join('');
