@@ -3,6 +3,7 @@ import {state as s} from '../core/state.js';
 import {setDoc, userDoc} from '../core/firebase.js';
 import {parseGarminCsv, fromGarminApi, selectActivities, matchActivities, weeklyRunKm} from './garmin-data.js';
 import {saveActivities} from './storage.js';
+import {review} from './review.js';
 
 let loaded = null, shown = [];
 const problem = text => { $('garminResult').innerHTML = `<p class="problem">${safe(text)}</p>`; };
@@ -35,8 +36,11 @@ async function save(button) {
     await saveActivities(s, chosen);
     toast(`${chosen.length} activiteiten opgeslagen`);
     await showList();
+    const {proposals} = review({sessions: s.sessions, profile: s.profile, goals: s.goals, now: today()});
+    if (proposals.length) $('garminResult').insertAdjacentHTML('afterbegin', `<div class="notice"><p><b>Je activiteiten zijn vergeleken met je schema.</b> Er ${proposals.length === 1 ? 'is een voorstel' : 'zijn twee voorstellen'} om het aan te passen.</p><button type="button" id="toReview">Voorstel bekijken</button></div>`);
     const km = weeklyRunKm(s.sessions, monday(today()), shift);
-    if (km && Math.abs(km - (s.profile.runKm || 0)) >= 3) {
+    const ease = km > (s.profile.runKm || 0) && proposals.some(p => ['load', 'pain'].includes(p.type)); // niet ophogen na een te zware week
+    if (km && !ease && Math.abs(km - (s.profile.runKm || 0)) >= 3) {
       $('garminResult').insertAdjacentHTML('afterbegin', `<div class="notice"><p>De laatste vier weken liep je gemiddeld ${km} km per week. In je profiel staat ${Number(s.profile.runKm) || 0} km.</p><button type="button" id="useKm" data-km="${km}">${km} km overnemen</button></div>`);
     }
   } catch (error) { toast('Opslaan mislukt. ' + explain(error), true); button.disabled = false; }
@@ -89,6 +93,7 @@ export function initGarmin() {
   $('garminFetch').onclick = fetchDirect;
   $('garminResult').addEventListener('click', e => {
     if (e.target.id === 'saveActivities') save(e.target);
+    if (e.target.id === 'toReview') { s.show('home'); setTimeout(() => $('review').scrollIntoView(), 120); }
     if (e.target.id === 'useKm') {
       const runKm = Number(e.target.dataset.km);
       setDoc(userDoc(s), {runKm}, {merge: true}).catch(error => toast(explain(error), true));

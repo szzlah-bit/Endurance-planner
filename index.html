@@ -35,7 +35,7 @@
           <div id="todayList"></div>
           <div id="nextUp" class="next-up"></div>
         </div>
-        <div><h2>Deze week</h2><div id="weekSummary"></div></div>
+        <div><h2>Deze week</h2><div id="weekSummary"></div><div id="review" class="review" hidden></div></div>
       </div>
     </section>
 
@@ -171,6 +171,19 @@
     <p id="authStatus" class="problem" role="status"></p>
     <div class="actions"><button class="primary" id="loginSubmit">Inloggen</button><button type="button" id="closeLogin" class="quiet">Sluiten</button></div>
     <div class="actions"><button type="button" id="switchMode" class="quiet">Nieuw hier? Account maken</button><button type="button" id="forgot" class="quiet">Wachtwoord vergeten</button></div>
+  </form></dialog>
+
+  <dialog id="feedbackDialog" aria-labelledby="feedbackHeading"><form id="feedbackForm">
+    <h2 id="feedbackHeading">Hoe ging het?</h2>
+    <p id="feedbackTitle" class="muted"></p>
+    <input id="feedbackId" type="hidden">
+    <fieldset><legend>Hoe zwaar was het?</legend><div id="rpeScale" class="scale"></div><div class="scale-ends"><span>Heel licht</span><span>Maximaal</span></div></fieldset>
+    <fieldset><legend>Had je pijn?</legend><div class="chips">
+      <label class="chip"><input type="radio" name="pain" value="0"><span>Nee</span></label>
+      <label class="chip"><input type="radio" name="pain" value="1"><span>Een beetje</span></label>
+      <label class="chip"><input type="radio" name="pain" value="2"><span>Veel</span></label></div></fieldset>
+    <p class="muted small">Gewone spierpijn telt niet mee.</p>
+    <div class="actions"><button class="primary">Antwoord opslaan</button><button type="button" id="skipFeedback">Overslaan</button></div>
   </form></dialog>
 
   <dialog id="deleteDialog" aria-labelledby="deleteHeading"><form id="deleteForm">

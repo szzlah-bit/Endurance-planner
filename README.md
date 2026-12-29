@@ -36,6 +36,8 @@ Trainingsschema voor lopen en triatlon. Werkt op GitHub Pages zonder buildstap; 
 | Scherm Oefenen | `js/modules/library.js` |
 | Garmin inlezen en scherm | `js/modules/garmin-data.js`, `js/modules/garmin.js` |
 | Garmin rechtstreeks (optioneel) | `garmin-koppeling/` |
+| Terugblik: regels en voorstellen | `js/modules/review.js` |
+| Terugblik: scherm en vraag na een training | `js/modules/coach.js` |
 | Agendabestand | `js/modules/calendar.js` |
 | Zonder internet | `sw.js` |
 | Vormgeving | `css/main.css` |

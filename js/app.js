@@ -8,6 +8,7 @@ import {renderGoals, initGoals, resetGoals} from './modules/goals.js';
 import {fillProfile, renderAccount, initProfile} from './modules/profile.js';
 import {renderLibrary, initLibrary} from './modules/library.js';
 import {renderGarmin, initGarmin, resetGarmin} from './modules/garmin.js';
+import {initCoach} from './modules/coach.js';
 import {initCalendar} from './modules/calendar.js';
 
 const TABS = {home: renderHome, training: renderWeek, library: renderLibrary, goals: renderGoals, profile: renderAccount, garmin: renderGarmin};
@@ -45,7 +46,7 @@ s.requireLogin = () => {
   return false;
 };
 
-initDashboard(); initPlanner(); initSessions(); initGoals(); initProfile(); initLibrary(); initGarmin(); initCalendar();
+initDashboard(); initPlanner(); initSessions(); initGoals(); initProfile(); initLibrary(); initGarmin(); initCalendar(); initCoach();
 $('addSession').onclick = () => openSession(null);
 $('accountButton').onclick = () => s.requireLogin();
 $('closeLogin').onclick = () => $('loginDialog').close();
@@ -82,10 +83,10 @@ function onUser(user) {
     $('loginDialog').close();
     s.unsub = [
       fb.onSnapshot(fb.userDoc(s), snap => {
-        const before = JSON.stringify(s.profile);
+        const own = p => JSON.stringify({...p, favorites: 0, breaks: 0, garminUrl: 0, review: 0, lastAdjustment: 0}), before = own(s.profile);
         s.profile = snap.data() || {};
         // Alleen opnieuw vullen als het profiel zelf wijzigde, zodat getypte tekst blijft staan.
-        if (JSON.stringify({...s.profile, favorites: 0, breaks: 0, garminUrl: 0}) !== JSON.stringify({...JSON.parse(before), favorites: 0, breaks: 0, garminUrl: 0})) fillProfile();
+        if (own(s.profile) !== before) fillProfile();
         if (currentTab() !== 'library' || !document.activeElement?.dataset?.like) render();
       }, failed),
       fb.onSnapshot(fb.userCollection(s, 'goals'), snap => { s.goals = snap.docs.map(d => d.data()); render(); }, failed)

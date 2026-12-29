@@ -1,8 +1,9 @@
-import {$, safe, today, showDate, showMinutes, showKm, SPORT_NAMES, toast, explain} from '../core/utils.js';
+import {$, safe, today, shift, showDate, showMinutes, showKm, SPORT_NAMES, toast, explain} from '../core/utils.js';
 import {state as s} from '../core/state.js';
 import {setDoc, deleteDoc, userItem} from '../core/firebase.js';
 import {WORKOUTS, findWorkout, typical, levelOf} from './workouts.js';
 import {effortTexts} from './paces.js';
+import {askFeedback} from './coach.js';
 
 const actualText = a => [a.minutes && showMinutes(a.minutes), a.km && `${showKm(a.km)} km`, a.hr && `gemiddeld ${a.hr} bpm`].filter(Boolean).join(', ');
 let chosenWorkout = null;
@@ -15,8 +16,9 @@ export const sessionRow = x => `<article class="session ${safe(x.kind)}${x.done 
     <span class="session-title">${safe(x.title)}</span>
     <span class="session-details">${safe(x.details)}</span>
     ${x.actual ? `<span class="session-actual">Gedaan: ${safe(actualText(x.actual))}</span>` : ''}
+    ${x.rpe || x.pain ? `<span class="session-details">${[x.rpe && `Zwaarte ${Number(x.rpe)} van 10`, x.pain && (Number(x.pain) > 1 ? 'veel pijn' : 'een beetje pijn')].filter(Boolean).join(', ')}</span>` : ''}
     ${x.notes ? `<span class="session-details note">Notitie: ${safe(x.notes)}</span>` : ''}
-  </button></article>`;
+  </button>${x.done && !x.rpe && x.date <= today() && x.date >= shift(today(), -3) ? `<button type="button" class="quiet ask" data-feedback="${safe(x.id)}">Hoe zwaar was het?</button>` : ''}</article>`;
 
 function fillWorkouts(kind, selected = '') {
   const list = WORKOUTS.filter(w => w.kind === kind), liked = s.profile.favorites || [];
@@ -63,7 +65,10 @@ const fail = error => toast('Opslaan mislukt. ' + explain(error), true);
 export function initSessions() {
   document.addEventListener('change', e => {
     const id = e.target.dataset?.check;
-    if (id) setDoc(userItem(s, 'sessions', id), {done: e.target.checked}, {merge: true}).catch(fail);
+    if (!id) return;
+    setDoc(userItem(s, 'sessions', id), {done: e.target.checked}, {merge: true}).catch(fail);
+    const x = s.sessions.find(v => v.id === id);
+    if (e.target.checked && x && !x.rpe && x.date <= today()) askFeedback(id);
   });
   document.addEventListener('click', e => {
     const button = e.target.closest('[data-edit]');

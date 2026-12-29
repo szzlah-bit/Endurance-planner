@@ -248,3 +248,30 @@ ol,ul{margin:0}
 .prose p,.prose ul{max-width:66ch}
 @media(max-width:859px){.top nav{grid-template-columns:repeat(5,1fr)}.top nav a{font-size:13px}}
 @media(max-width:350px){.fields.three{grid-template-columns:minmax(0,1fr)}.top nav a{font-size:11.5px}}
+
+/* Terugblik en vraag na een training */
+.session{flex-wrap:wrap}
+.ask{flex-basis:100%;text-align:left;min-height:44px;padding:4px 12px 8px 50px;border:0}
+.day .ask{padding-left:10px}
+.review{margin-top:36px;display:grid;gap:14px}
+.home-body .review h2{margin:0}
+.facts{list-style:none;padding:0}
+.facts li{padding:6px 0;border-top:1px solid var(--line)}
+.proposal{background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--now);border-radius:4px;padding:16px;display:grid;gap:8px}
+.proposal.pain{border-top-color:var(--red)}
+.proposal .actions{margin-top:4px}
+.undo button{min-height:36px;padding:4px}
+legend{font-weight:600;padding:0;margin-bottom:6px}
+.scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.rpe{position:relative}
+.rpe input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.rpe span{display:grid;place-items:center;min-height:44px;border:1px solid #9FB2BE;border-radius:4px;font:600 18px var(--display)}
+.rpe input:checked+span{background:var(--deep);border-color:var(--deep);color:#fff}
+.rpe input:focus-visible+span{outline:3px solid var(--now);outline-offset:2px}
+.scale-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:15px;margin-top:3px}
+@media(max-width:380px){.scale{grid-template-columns:repeat(5,1fr)}}
+.review{scroll-margin-top:12px}
+main>section{scroll-margin-top:400px}
+.proposal .plain li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px}
+.proposal .plain li>span{min-width:0}
+#garminResult .notice{margin-bottom:12px}

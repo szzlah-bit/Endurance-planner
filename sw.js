@@ -1,9 +1,9 @@
 // Zorgt dat de app ook zonder bereik opent. Met verbinding komt altijd de nieuwste versie van de server.
-const CACHE = 'endurance-coach-1';
+const CACHE = 'endurance-coach-2';
 const FILES = ['./', 'index.html', 'privacy.html', 'css/main.css', 'manifest.webmanifest', 'firebase-config.js', 'app-config.js',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-semi-condensed-latin-600-normal.woff2', 'fonts/barlow-semi-condensed-latin-700-normal.woff2',
   'img/icon-180.png', 'img/icon-512.png', 'js/app.js', 'js/core/firebase.js', 'js/core/state.js', 'js/core/utils.js',
-  ...['calendar', 'dashboard', 'exercises', 'garmin', 'garmin-data', 'generator', 'goals', 'library', 'paces', 'planner', 'profile', 'sessions', 'storage', 'workouts'].map(n => `js/modules/${n}.js`)];
+  ...['calendar', 'coach', 'dashboard', 'exercises', 'garmin', 'garmin-data', 'generator', 'goals', 'library', 'paces', 'planner', 'profile', 'review', 'sessions', 'storage', 'workouts'].map(n => `js/modules/${n}.js`)];
 const LIBRARY = 'https://www.gstatic.com/firebasejs/'; // vaste versies, veranderen nooit
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));
