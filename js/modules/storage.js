@@ -1,9 +1,8 @@
-import {today} from '../core/utils.js';
-import {writeBatch, getDocs, userCollection, userItem} from '../core/firebase.js';
+import {today, chunks} from '../core/utils.js';
+import {writeBatch, getDoc, getDocs, userCollection, userItem, userDoc} from '../core/firebase.js';
 
 const LIMIT = 450; // Firestore-batches blijven hier ruim onder de grens
 const ARCHIVE_PART = 80; // houdt elk archiefdocument klein
-const chunks = (items, n) => Array.from({length: Math.ceil(items.length / n)}, (_, i) => items.slice(i * n, (i + 1) * n));
 
 async function archive(state, old, end, reason) {
   const job = crypto.randomUUID(), createdAt = new Date().toISOString(), parts = chunks(old, ARCHIVE_PART);
@@ -60,4 +59,40 @@ export async function restoreBackup(state, backup) {
   const sessions = backup.sessions.filter(x => x.date >= today() && !done.has(x.id));
   if (!sessions.length) throw Error('Alle trainingen in deze back-up liggen in het verleden.');
   return savePlan(state, {sessions, end: sessions.at(-1).date}, 'replace', 'Back-up teruggezet');
+}
+
+const COLLECTIONS = ['goals', 'sessions', 'archives'];
+
+/** Alles wat de app over deze gebruiker bewaart, als leesbaar object. */
+export async function exportAll(state) {
+  const out = {gemaakt: new Date().toISOString(), email: state.user.email, profile: (await getDoc(userDoc(state))).data() || {}};
+  for (const name of COLLECTIONS) out[name] = (await getDocs(userCollection(state, name))).docs.map(d => ({id: d.id, ...d.data()}));
+  return out;
+}
+
+export async function deleteAll(state) {
+  for (const name of COLLECTIONS) {
+    const docs = (await getDocs(userCollection(state, name))).docs;
+    for (const part of chunks(docs, LIMIT)) {
+      const batch = writeBatch(state.db);
+      part.forEach(d => batch.delete(userItem(state, name, d.id)));
+      await batch.commit();
+    }
+  }
+  const batch = writeBatch(state.db);
+  batch.delete(userDoc(state));
+  await batch.commit();
+}
+
+/** Bewaart gekozen Garmin-activiteiten: bij de geplande training, of als nieuwe afgeronde training. */
+export async function saveActivities(state, activities) {
+  for (const part of chunks(activities, LIMIT)) {
+    const batch = writeBatch(state.db);
+    for (const a of part) {
+      const actual = {garminId: a.id, minutes: a.minutes, km: a.km, hr: a.hr, title: a.title};
+      if (a.sessionId) batch.set(userItem(state, 'sessions', a.sessionId), {done: true, actual}, {merge: true});
+      else batch.set(userItem(state, 'sessions', a.id), {id: a.id, date: a.date, kind: a.kind, title: a.title, details: '', minutes: a.minutes, done: true, source: 'garmin', actual}, {merge: true});
+    }
+    await batch.commit();
+  }
 }

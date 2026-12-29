@@ -1,87 +1,124 @@
-import {$, toast, explain} from './core/utils.js';
+import {$, today, shift, toast, explain} from './core/utils.js';
 import {state as s} from './core/state.js';
 import * as fb from './core/firebase.js';
 import {renderHome, initDashboard} from './modules/dashboard.js';
 import {renderWeek, initPlanner} from './modules/planner.js';
 import {initSessions, openSession} from './modules/sessions.js';
 import {renderGoals, initGoals, resetGoals} from './modules/goals.js';
-import {fillProfile, initProfile} from './modules/profile.js';
+import {fillProfile, renderAccount, initProfile} from './modules/profile.js';
+import {renderLibrary, initLibrary} from './modules/library.js';
+import {renderGarmin, initGarmin, resetGarmin} from './modules/garmin.js';
+import {initCalendar} from './modules/calendar.js';
 
-const TABS = {home: renderHome, training: renderWeek, goals: renderGoals, profile: () => {}};
+const TABS = {home: renderHome, training: renderWeek, library: renderLibrary, goals: renderGoals, profile: renderAccount, garmin: renderGarmin};
+const PARENT = {garmin: 'training'};
 const currentTab = () => location.hash.slice(1) in TABS ? location.hash.slice(1) : 'home';
 
 function render() {
   const tab = currentTab();
   for (const id of Object.keys(TABS)) $(id).hidden = id !== tab;
   document.querySelectorAll('[data-tab]').forEach(a =>
-    a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    a.dataset.tab === (PARENT[tab] || tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   TABS[tab]();
 }
 // Tabbladen staan in de URL, zodat de terugknop van telefoon en browser werkt.
 s.show = tab => { if (currentTab() === tab) render(); else location.hash = tab; };
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); });
 // Een app die dagen openstaat moet weten dat het een nieuwe dag is.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
+let registering = false;
+function setMode(register) {
+  registering = register;
+  $('loginHeading').textContent = $('loginSubmit').textContent = register ? 'Account maken' : 'Inloggen';
+  $('switchMode').textContent = register ? 'Heb je al een account? Inloggen' : 'Nieuw hier? Account maken';
+  $('consentRow').hidden = !register;
+  $('consent').required = register;
+  $('forgot').hidden = register;
+  $('password').autocomplete = register ? 'new-password' : 'current-password';
+  $('authStatus').textContent = '';
+}
 s.requireLogin = () => {
   if (s.user) return true;
-  $('authStatus').textContent = '';
+  setMode(false);
   $('loginDialog').showModal();
   return false;
 };
 
-initDashboard(); initPlanner(); initSessions(); initGoals(); initProfile();
+initDashboard(); initPlanner(); initSessions(); initGoals(); initProfile(); initLibrary(); initGarmin(); initCalendar();
 $('addSession').onclick = () => openSession(null);
-$('accountButton').onclick = () => { if (s.requireLogin()) s.show('profile'); };
+$('accountButton').onclick = () => s.requireLogin();
 $('closeLogin').onclick = () => $('loginDialog').close();
-$('logout').onclick = () => fb.signOut(s.auth);
+$('switchMode').onclick = () => setMode(!registering);
+$('logout').onclick = async () => { await fb.leave(s); location.hash = 'home'; location.reload(); };
+
+const failed = error => toast('Gegevens laden mislukt. ' + explain(error), true);
+let stopSessions = null;
+/** Laadt trainingen vanaf een datum. Oudere weken komen er pas bij als je ze opent. */
+s.loadSince = date => {
+  if (!s.user || (s.since && date >= s.since)) return Promise.resolve();
+  s.since = shift(date, -28);
+  stopSessions?.();
+  return new Promise(done => {
+    stopSessions = fb.onSnapshot(fb.query(fb.userCollection(s, 'sessions'), fb.where('date', '>=', s.since)), snap => {
+      s.sessions = snap.docs.map(d => ({...d.data(), id: d.id}));
+      s.loaded = true;
+      render();
+      done();
+    }, error => { failed(error); done(); });
+  });
+};
 
 function onUser(user) {
   s.unsub.forEach(stop => stop());
-  Object.assign(s, {unsub: [], user, profile: {}, goals: [], sessions: []});
-  $('accountButton').textContent = user ? 'Profiel' : 'Inloggen';
+  stopSessions?.();
+  stopSessions = null;
+  Object.assign(s, {unsub: [], user, profile: {}, goals: [], sessions: [], since: null, loaded: false});
   $('accountButton').hidden = !!user;
-  $('logout').hidden = !user;
-  $('accountEmail').textContent = user ? `Ingelogd als ${user.email}` : '';
   resetGoals();
+  resetGarmin();
   fillProfile();
   if (user) {
     $('loginDialog').close();
-    const failed = error => toast('Gegevens laden mislukt. ' + explain(error), true);
     s.unsub = [
-      fb.onSnapshot(fb.userDoc(s), snap => { s.profile = snap.data() || {}; fillProfile(); render(); }, failed),
-      fb.onSnapshot(fb.userCollection(s, 'goals'), snap => { s.goals = snap.docs.map(d => d.data()); render(); }, failed),
-      fb.onSnapshot(fb.userCollection(s, 'sessions'), snap => { s.sessions = snap.docs.map(d => ({...d.data(), id: d.id})); render(); }, failed)
+      fb.onSnapshot(fb.userDoc(s), snap => {
+        const before = JSON.stringify(s.profile);
+        s.profile = snap.data() || {};
+        // Alleen opnieuw vullen als het profiel zelf wijzigde, zodat getypte tekst blijft staan.
+        if (JSON.stringify({...s.profile, favorites: 0, breaks: 0, garminUrl: 0}) !== JSON.stringify({...JSON.parse(before), favorites: 0, breaks: 0, garminUrl: 0})) fillProfile();
+        if (currentTab() !== 'library' || !document.activeElement?.dataset?.like) render();
+      }, failed),
+      fb.onSnapshot(fb.userCollection(s, 'goals'), snap => { s.goals = snap.docs.map(d => d.data()); render(); }, failed)
     ];
+    s.loadSince(shift(today(), -84));
   }
   render();
 }
 
-async function authenticate(register) {
-  const status = $('authStatus');
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const status = $('authStatus'), register = registering;
   if (!s.auth) { status.textContent = 'De database is niet ingesteld. Vul firebase-config.js in.'; return; }
   status.textContent = 'Even geduld…';
   try {
     await fb.setPersistence(s.auth, $('remember').checked ? fb.browserLocalPersistence : fb.browserSessionPersistence);
     const sign = register ? fb.createUserWithEmailAndPassword : fb.signInWithEmailAndPassword;
-    await sign(s.auth, $('email').value.trim(), $('password').value);
+    const {user} = await sign(s.auth, $('email').value.trim(), $('password').value);
     $('password').value = '';
     status.textContent = '';
-    if (register) s.show('profile');
-  } catch (error) {
-    status.textContent = explain(error);
-  }
-}
-$('loginForm').onsubmit = e => { e.preventDefault(); authenticate(false); };
-$('register').onclick = () => { if ($('loginForm').reportValidity()) authenticate(true); };
+    if (register) {
+      fb.setDoc(fb.userDoc({...s, user}), {consentAt: new Date().toISOString()}, {merge: true}).catch(failed);
+      fb.sendEmailVerification(user).catch(() => {});
+      toast('Account gemaakt. Je krijgt een mail om je adres te bevestigen.');
+    }
+  } catch (error) { status.textContent = explain(error); }
+};
 $('forgot').onclick = async () => {
   if (!s.auth || !$('email').reportValidity()) return;
   try {
     await fb.sendPasswordResetEmail(s.auth, $('email').value.trim());
     $('authStatus').textContent = 'Als dit adres bekend is, krijg je een mail om een nieuw wachtwoord te kiezen.';
-  } catch (error) {
-    $('authStatus').textContent = explain(error);
-  }
+  } catch (error) { $('authStatus').textContent = explain(error); }
 };
 
 fillProfile();
@@ -95,3 +132,4 @@ try {
 } catch (error) {
   toast('Verbinden met de database mislukt. ' + explain(error), true);
 }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

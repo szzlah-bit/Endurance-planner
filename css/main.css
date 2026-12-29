@@ -95,7 +95,7 @@ progress::-moz-progress-bar{background:var(--run)}
 .session.done .session-title{text-decoration:line-through;text-decoration-thickness:1px}
 
 /* Pagina's */
-.page{padding:24px var(--gutter);display:grid;gap:14px;justify-items:start}
+.page{padding:24px var(--gutter);display:grid;grid-template-columns:minmax(0,1fr);gap:14px;justify-items:start}
 .page>*{max-width:760px}
 .page.wide>*{max-width:none;width:100%}
 .page>h2{margin-top:26px}
@@ -200,3 +200,51 @@ dialog h2::first-letter{text-transform:uppercase}
   .add-day{margin-top:auto}
 }
 @media(prefers-reduced-motion:no-preference){.toast{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+
+/* Oefenen, Garmin en account */
+.session.plyo{--sport:#B0307F}.session.other{--sport:var(--recovery)}
+.session-actual{color:var(--run);font-weight:600;font-size:15px;margin-top:3px}
+.notice{background:#E4EFF6;border-left:4px solid var(--action);border-radius:4px;padding:12px 14px;max-width:62ch}
+.notice ul{margin:4px 0 0;padding-left:20px}
+.notice button{margin-top:8px}
+a{color:var(--action)}
+ol,ul{margin:0}
+.filter{max-width:260px}
+.workouts,.activities{list-style:none;padding:0;margin:10px 0 26px;display:grid;gap:8px}
+.workouts .session+.session,.activities .session+.session{margin-top:0}
+.workout{flex:1;min-width:0;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start}
+.workout p{grid-column:1/-1;color:var(--muted);font-size:16px}
+.workout .like{order:0;grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.workout .session-title{grid-column:1;grid-row:1;padding-top:5px}
+.workout details{grid-column:1}
+.workout details[open]{grid-column:1/-1}
+.workout summary{font-size:16px;padding:9px 0}
+.workout .quiet{justify-self:end}
+.exercises{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:26px 20px}
+.exercise-pic{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:8px;margin-bottom:8px}
+.exercise-pic svg{display:block;width:100%;height:auto}
+.exercise ol{padding-left:20px;margin-top:4px}
+.fig *{fill:none;stroke:var(--deep);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.fig circle{fill:var(--deep);stroke:none}
+.fig .back{stroke:#8FB3CB}.fig .trunk{stroke-width:9}
+.floor{stroke:var(--line);stroke-width:2}.prop{fill:#E3EAEE;stroke:#9FB2BE}.prop-line{stroke:var(--red);stroke-width:2}
+.filebutton{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:6px;background:var(--action);color:#fff;font-size:17px;cursor:pointer;position:relative;overflow:hidden}
+.filebutton input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.filebutton:focus-within{outline:3px solid var(--now);outline-offset:2px}
+#garminDirect{width:100%}#garminDirect[open]{display:grid;gap:10px}
+#garminDirect button{margin-top:10px}
+.activity{display:flex;gap:12px;padding:12px;font-weight:400;font-size:17px;width:100%;cursor:pointer}
+.activity span span{display:block}
+.activity:has(:disabled){opacity:.65;cursor:default}
+.guide{margin-bottom:32px}
+.steps{padding:0;list-style:none;counter-reset:step}
+.steps li{counter-increment:step;display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.steps li::before{content:counter(step);flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:4px;background:var(--deep);color:#fff;font:700 18px var(--display)}
+.steps li.ready::before{content:"✓";background:var(--run)}
+.steps div{flex:1;min-width:0}.steps b{font:600 19px/1.25 var(--display)}.steps p{color:var(--muted)}
+#missed{margin-bottom:28px}
+.consent{align-items:flex-start;font-weight:400;padding:6px 0}
+#breakForm>button{justify-self:start}
+.prose p,.prose ul{max-width:66ch}
+@media(max-width:859px){.top nav{grid-template-columns:repeat(5,1fr)}.top nav a{font-size:13px}}
+@media(max-width:350px){.fields.three{grid-template-columns:minmax(0,1fr)}.top nav a{font-size:11.5px}}

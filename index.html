@@ -17,6 +17,7 @@
     <nav aria-label="Hoofdnavigatie">
       <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
       <a href="#training" data-tab="training"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Training</a>
+      <a href="#library" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Oefenen</a>
       <a href="#goals" data-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>Wedstrijden</a>
       <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>Profiel</a>
     </nav>
@@ -28,6 +29,8 @@
       <div id="hero" class="hero"></div>
       <div id="homeBody" class="home-body" hidden>
         <div>
+          <div id="guide" class="guide" hidden></div>
+          <div id="missed" class="notice" hidden></div>
           <h2>Vandaag, <span id="todayDate"></span></h2>
           <div id="todayList"></div>
           <div id="nextUp" class="next-up"></div>
@@ -46,6 +49,37 @@
       </div>
       <p id="trainingStatus" class="muted"></p>
       <div id="weekGrid" class="days"></div>
+      <div class="actions"><button type="button" id="openGarmin">Garmin-activiteiten ophalen</button><button type="button" id="openCalendar">Naar je agenda</button></div>
+    </section>
+
+    <section id="library" class="page" hidden>
+      <h1>Oefenen</h1>
+      <p class="muted">Vink aan wat je prettig vindt. Dat komt vaker terug in je volgende schema; de rest blijft voor de afwisseling.</p>
+      <div class="filter"><label for="libraryKind">Sport</label><select id="libraryKind"></select></div>
+      <div id="workoutList"></div>
+      <h2 id="exerciseHeading">Oefeningen voor kracht en plyometrie</h2>
+      <p class="notice">Plyometrie belast pezen en gewrichten zwaar. Doe het uitgerust, op een vlakke ondergrond en hooguit een keer per week erbij. Sla het over bij pijn, een blessure of als je net begint met lopen.</p>
+      <div id="exerciseList" class="exercises"></div>
+    </section>
+
+    <section id="garmin" class="page" hidden>
+      <h1>Garmin-activiteiten</h1>
+      <p class="muted">Kies een periode en sport. Past een activiteit bij een geplande training van die dag, dan wordt die afgevinkt met je echte tijd, afstand en hartslag.</p>
+      <div class="fields three">
+        <div><label for="garminKind">Sport</label><select id="garminKind"></select></div>
+        <div><label for="garminFrom">Van</label><input id="garminFrom" type="date"></div>
+        <div><label for="garminTo">Tot en met</label><input id="garminTo" type="date"></div>
+      </div>
+      <div class="chips" id="garminPresets"><button type="button" data-days="7">7 dagen</button><button type="button" data-days="30">30 dagen</button><button type="button" data-days="90">90 dagen</button><button type="button" data-days="365">Een jaar</button></div>
+      <h2>Met een bestand</h2>
+      <ol class="muted"><li>Open Garmin Connect in de browser en ga naar je lijst met alle activiteiten.</li><li>Scrol omlaag tot de periode die je nodig hebt in beeld is geweest.</li><li>Kies rechtsboven voor exporteren naar CSV en open dat bestand hieronder.</li></ol>
+      <label class="filebutton" for="garminFile">CSV-bestand kiezen<input id="garminFile" type="file" accept=".csv,text/csv"></label>
+      <details id="garminDirect"><summary>Rechtstreeks ophalen (alleen je eigen account)</summary>
+        <p class="muted">Hiervoor is een eenmalige koppeling nodig met je persoonlijke Garmin-sleutel. De stappen staan in de map garmin-koppeling op GitHub. Zet je Garmin-sleutel nooit in deze app.</p>
+        <label for="garminUrl">Adres van je koppeling</label><input id="garminUrl" type="url" placeholder="https://garmin-koppeling.jouwnaam.workers.dev">
+        <button type="button" id="garminFetch" class="primary">Ophalen bij Garmin</button>
+      </details>
+      <div id="garminResult" role="status" aria-live="polite"></div>
     </section>
 
     <section id="goals" class="page" hidden>
@@ -66,6 +100,16 @@
         <div class="actions"><button class="primary">Wedstrijd opslaan</button><button type="button" id="cancelGoal">Annuleren</button><button type="button" id="deleteGoal" class="danger">Verwijderen</button></div>
       </form>
 
+      <h2>Vakantie, ziekte of blessure</h2>
+      <p class="muted">In deze dagen plant het schema niets. Daarna begint het rustiger. Maak na een wijziging een nieuw voorstel.</p>
+      <div id="breakList"></div>
+      <form id="breakForm" class="fields three">
+        <div><label for="breakType">Reden</label><select id="breakType"><option value="vakantie">Vakantie</option><option value="ziekte">Ziekte</option><option value="blessure">Blessure</option></select></div>
+        <div><label for="breakFrom">Van</label><input id="breakFrom" type="date" required></div>
+        <div><label for="breakTo">Tot en met</label><input id="breakTo" type="date" required></div>
+        <button>Pauze toevoegen</button>
+      </form>
+
       <h2>Schema maken</h2>
       <p class="muted">Het schema gebruikt je profiel en je beschikbare tijd. Je ziet eerst een voorstel; er verandert pas iets als je het opslaat.</p>
       <button type="button" id="previewPlan" class="primary">Voorstel maken</button>
@@ -77,7 +121,7 @@
         </fieldset>
         <button type="button" id="acceptPlan" class="primary">Voorstel opslaan</button>
       </div>
-      <p class="muted small">Het voorstel volgt vaste, voorzichtige regels en houdt geen rekening met blessures, ziekte of vakantie. Pas het aan of overleg met een trainer of arts als iets niet goed voelt.</p>
+      <p class="muted small">Het voorstel volgt vaste, voorzichtige regels en kent je lichaam niet. Pas het aan of overleg met een trainer of arts als iets niet goed voelt.</p>
 
       <h2>Back-ups</h2>
       <p class="muted">Bij het vervangen van een schema wordt het oude bewaard. Hier zet je het terug.</p>
@@ -93,58 +137,74 @@
           <div><label for="experience">Ervaring</label><select id="experience"><option value="beginner">Beginner</option><option value="intermediate">Gemiddeld</option><option value="advanced">Gevorderd</option></select></div>
           <div><label for="runKm">Loopkilometers per week</label><input id="runKm" type="number" inputmode="numeric" min="0" max="200"></div>
           <div><label for="ftp">FTP in watt (optioneel)</label><input id="ftp" type="number" inputmode="numeric" min="0" max="700"></div>
+          <div><label for="recentKm">Recente wedstrijd (optioneel)</label><select id="recentKm"><option value="">Geen</option><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Halve marathon</option><option value="42.2">Marathon</option></select></div>
+          <div><label for="recentTime">Tijd van die wedstrijd</label><input id="recentTime" placeholder="45:00 of 1:45:00" pattern="([0-9]{1,2}:)?[0-5]?[0-9]:[0-5][0-9]" title="Bijvoorbeeld 45:00 of 1:45:00"></div>
           <div><label for="runHr">Maximale hartslag lopen</label><input id="runHr" type="number" inputmode="numeric" min="80" max="230"></div>
           <div><label for="bikeHr">Maximale hartslag fietsen</label><input id="bikeHr" type="number" inputmode="numeric" min="80" max="230"></div>
         </div>
+        <p class="muted small">Weet je je maximale hartslag niet? Laat het veld leeg, dan traint je schema op gevoel. Met een wedstrijdtijd krijg je ook tempo's per kilometer.</p>
         <h2>Wanneer kun je trainen?</h2>
         <p class="muted">Geef per dag je totale tijd en de sporten die dan kunnen. Het schema blijft binnen die tijd.</p>
         <div id="availability"></div>
         <div class="savebar"><button class="primary">Profiel opslaan</button></div>
       </form>
-      <section class="library">
-        <h2>Krachtoefeningen</h2>
-        <p class="muted">Tik op een kaart om hem groot te bekijken.</p>
-        <div class="exercise-gallery">
-          <figure><button type="button" aria-label="Eenbenige kracht vergroten"><img src="img/exercise-1.webp" width="1536" height="1024" alt="Eenbenige kracht en split squat" loading="lazy"></button><figcaption>Eenbenige kracht</figcaption></figure>
-          <figure><button type="button" aria-label="Kuiten en heupen vergroten"><img src="img/exercise-2.webp" width="1536" height="1024" alt="Kuit- en heupoefeningen" loading="lazy"></button><figcaption>Kuiten en heupen</figcaption></figure>
-          <figure><button type="button" aria-label="Rompstabiliteit vergroten"><img src="img/exercise-3.webp" width="1536" height="1024" alt="Oefeningen voor rompstabiliteit" loading="lazy"></button><figcaption>Rompstabiliteit</figcaption></figure>
-          <figure><button type="button" aria-label="Loopkracht en balans vergroten"><img src="img/exercise-4.webp" width="1536" height="1024" alt="Step-up, reverse lunge, single-leg squat en hip airplane" loading="lazy"></button><figcaption>Loopkracht en balans</figcaption></figure>
-          <figure><button type="button" aria-label="Core en anti-rotatie vergroten"><img src="img/exercise-5.webp" width="1536" height="1024" alt="Pallof press, bird dog, side plank en dead bug" loading="lazy"></button><figcaption>Core en anti-rotatie</figcaption></figure>
-        </div>
-      </section>
+      <h2>Account en privacy</h2>
       <p id="accountEmail" class="muted"></p>
-      <button type="button" id="logout" hidden>Uitloggen</button>
+      <div id="verifyBox" class="notice" hidden><p>Je e-mailadres is nog niet bevestigd.</p><button type="button" id="resendVerify">Stuur bevestigingsmail</button></div>
+      <div class="actions" id="accountActions" hidden>
+        <button type="button" id="logout">Uitloggen</button>
+        <button type="button" id="exportData">Mijn gegevens downloaden</button>
+        <button type="button" id="openDelete" class="danger">Account verwijderen</button>
+      </div>
+      <p><a href="privacy.html">Privacyverklaring</a></p>
     </section>
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
   <dialog id="loginDialog" aria-labelledby="loginHeading"><form id="loginForm">
-    <h2 id="loginHeading">Inloggen of registreren</h2>
+    <h2 id="loginHeading">Inloggen</h2>
     <label for="email">E-mailadres</label><input id="email" type="email" autocomplete="username" required>
     <label for="password">Wachtwoord, minstens 6 tekens</label><input id="password" type="password" autocomplete="current-password" minlength="6" required>
     <label class="inline"><input id="remember" type="checkbox" checked> Ingelogd blijven</label>
+    <label class="inline consent" id="consentRow" hidden><input id="consent" type="checkbox"> <span>Ik ben 16 jaar of ouder en ga akkoord met het bewaren van mijn trainingsgegevens, zoals hartslag en notities. Lees de <a href="privacy.html" target="_blank">privacyverklaring</a>.</span></label>
     <p id="authStatus" class="problem" role="status"></p>
-    <div class="actions"><button class="primary">Inloggen</button><button type="button" id="register">Registreren</button><button type="button" id="closeLogin" class="quiet">Sluiten</button></div>
-    <button type="button" id="forgot" class="quiet">Wachtwoord vergeten</button>
+    <div class="actions"><button class="primary" id="loginSubmit">Inloggen</button><button type="button" id="closeLogin" class="quiet">Sluiten</button></div>
+    <div class="actions"><button type="button" id="switchMode" class="quiet">Nieuw hier? Account maken</button><button type="button" id="forgot" class="quiet">Wachtwoord vergeten</button></div>
+  </form></dialog>
+
+  <dialog id="deleteDialog" aria-labelledby="deleteHeading"><form id="deleteForm">
+    <h2 id="deleteHeading">Account verwijderen</h2>
+    <p>Je profiel, wedstrijden, trainingen en back-ups worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt. Download eerst je gegevens als je ze wilt bewaren.</p>
+    <label for="deletePassword">Bevestig met je wachtwoord</label><input id="deletePassword" type="password" autocomplete="current-password" required>
+    <p id="deleteStatus" class="problem" role="status"></p>
+    <div class="actions"><button type="button" id="closeDelete">Annuleren</button><button class="danger" id="confirmDelete">Definitief verwijderen</button></div>
+  </form></dialog>
+
+  <dialog id="calendarDialog" aria-labelledby="calendarHeading"><form id="calendarForm">
+    <h2 id="calendarHeading">Naar je agenda</h2>
+    <p>Je krijgt een bestand met je komende trainingen, dat je opent in Google, Apple of Outlook Agenda. Het is een momentopname: wijzig je later je schema, dan verandert je agenda niet mee.</p>
+    <div class="fields"><div><label for="calendarWeeks">Periode</label><select id="calendarWeeks"><option value="2">2 weken</option><option value="4" selected>4 weken</option><option value="60">Hele schema</option></select></div>
+    <div><label for="calendarTime">Herinnering om</label><input id="calendarTime" type="time" value="08:00"></div></div>
+    <div class="actions"><button class="primary">Agendabestand maken</button><button type="button" id="closeCalendar">Annuleren</button></div>
   </form></dialog>
 
   <dialog id="sessionDialog" aria-labelledby="sessionHeading"><form id="sessionForm">
     <h2 id="sessionHeading">Training</h2>
     <input id="sessionId" type="hidden">
     <label class="inline"><input id="sessionDone" type="checkbox"> Afgerond</label>
+    <p id="sessionActual" class="notice" hidden></p>
+    <label for="sessionWorkout">Kies een training uit de lijst (optioneel)</label><select id="sessionWorkout"></select>
     <label for="sessionTitle">Titel</label><input id="sessionTitle" required>
     <div class="fields three">
       <div><label for="sessionDate">Datum</label><input id="sessionDate" type="date" required></div>
-      <div><label for="sessionKind">Sport</label><select id="sessionKind"><option value="run">Lopen</option><option value="bike">Fietsen</option><option value="swim">Zwemmen</option><option value="strength">Kracht</option><option value="brick">Koppeltraining</option><option value="recovery">Herstel</option><option value="race">Wedstrijd</option></select></div>
+      <div><label for="sessionKind">Sport</label><select id="sessionKind"><option value="run">Lopen</option><option value="bike">Fietsen</option><option value="swim">Zwemmen</option><option value="strength">Kracht</option><option value="plyo">Plyometrie</option><option value="brick">Koppeltraining</option><option value="recovery">Herstel</option><option value="race">Wedstrijd</option><option value="other">Overig</option></select></div>
       <div><label for="sessionMinutes">Duur in minuten</label><input id="sessionMinutes" type="number" inputmode="numeric" min="0" max="900"></div>
     </div>
     <label for="sessionDetails">Uitvoering</label><textarea id="sessionDetails" rows="3"></textarea>
     <label for="sessionNotes">Hoe ging het?</label><textarea id="sessionNotes" rows="2"></textarea>
     <div class="actions"><button class="primary">Training opslaan</button><button type="button" id="closeSession">Annuleren</button><button type="button" id="deleteSession" class="danger">Verwijderen</button></div>
   </form></dialog>
-
-  <dialog id="imageDialog" class="image-dialog" aria-label="Oefeningen"><button type="button" id="closeImage">Sluiten</button><div class="image-scroll"><img id="imageFull" alt=""></div></dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>
