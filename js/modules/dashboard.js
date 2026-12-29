@@ -1,6 +1,7 @@
 import {$, safe, today, monday, shift, daysBetween, showDate, showMinutes, minutesOf, doneMinutesOf, weekNumber} from '../core/utils.js';
 import {state as s} from '../core/state.js';
 import {sessionRow} from './sessions.js';
+import {renderReview} from './coach.js';
 
 const sum = list => list.reduce((n, x) => n + minutesOf(x), 0);
 const sumDone = list => list.reduce((n, x) => n + doneMinutesOf(x), 0);
@@ -39,10 +40,10 @@ function renderGuide(race) {
   const next = steps.findIndex(x => !x[0]);
   $('guide').innerHTML = `<h2>Zo begin je</h2><ol class="steps">${steps.map(([done, title, text, tab, label], i) => `<li class="${done ? 'ready' : ''}"><div><b>${title}</b><p>${done ? 'Klaar' : text}</p></div>${done ? '' : `<button type="button" class="${i === next ? 'primary' : ''}" data-go="${tab}">${label}</button>`}</li>`).join('')}</ol>`;
 }
-function renderMissed(now) {
+function renderMissed(now, proposals) {
   const missed = s.sessions.filter(x => x.generated && !x.done && x.kind !== 'race' && x.date < now && x.date >= shift(now, -10)).length;
-  $('missed').hidden = missed < 3;
-  if (missed >= 3) $('missed').innerHTML = `<p><b>Je miste ${missed} trainingen in de afgelopen tien dagen.</b> Haal ze niet in. Ga verder met vandaag, of laat je schema opnieuw opbouwen vanaf nu. Was je ziek of geblesseerd? Vul dat dan eerst in.</p><button type="button" data-go="goals">Schema aanpassen</button>`;
+  $('missed').hidden = missed < 3 || proposals > 0;
+  if (!$('missed').hidden) $('missed').innerHTML = `<p><b>Je miste ${missed} trainingen in de afgelopen tien dagen.</b> Haal ze niet in. Ga verder met vandaag, of laat je schema opnieuw opbouwen vanaf nu. Was je ziek of geblesseerd? Vul dat dan eerst in.</p><button type="button" data-go="goals">Schema aanpassen</button>`;
 }
 
 export function renderHome() {
@@ -64,7 +65,8 @@ export function renderHome() {
   $('homeBody').hidden = !s.user;
   if (!s.user) return;
   renderGuide(race);
-  renderMissed(now);
+  const proposals = renderReview();
+  renderMissed(now, proposals);
   const list = s.sessions.filter(x => x.date === now);
   const coming = s.sessions.filter(x => x.date > now && !x.done).sort((a, b) => a.date.localeCompare(b.date))[0];
   $('todayDate').textContent = showDate(now, {weekday: 'long', day: 'numeric', month: 'long'});
