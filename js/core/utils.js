@@ -24,20 +24,24 @@ export const showDate = (d, options = {weekday: 'short', day: 'numeric', month: 
   parse(d).toLocaleDateString('nl-NL', {...options, timeZone: 'UTC'});
 export const showMinutes = m => {
   if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} u${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
+  return `${Math.floor(m / 60)}\u00a0u${m % 60 ? '\u00a0' + String(m % 60).padStart(2, '0') : ''}`;
 };
 
 export const DAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
 export const DAY_NAMES = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
-export const SPORTS = ['run', 'bike', 'swim', 'strength', 'brick', 'recovery'];
+export const SPORTS = ['run', 'bike', 'swim', 'strength', 'plyo', 'brick', 'recovery'];
 export const SPORT_NAMES = {
-  run: 'Lopen', bike: 'Fietsen', swim: 'Zwemmen', strength: 'Kracht',
-  brick: 'Koppeltraining', recovery: 'Herstel', race: 'Wedstrijd'
+  run: 'Lopen', bike: 'Fietsen', swim: 'Zwemmen', strength: 'Kracht', plyo: 'Plyometrie',
+  brick: 'Koppeltraining', recovery: 'Herstel', race: 'Wedstrijd', other: 'Overig'
 };
 export const RACE_NAMES = {'10k': '10 km', half: 'Halve marathon', marathon: 'Marathon', '70.3': 'Halve triatlon'};
 
 // Trainingen van voor deze versie hebben geen duur; tel die als drie kwartier.
 export const minutesOf = s => Number(s.minutes) || (s.kind === 'race' ? 0 : 45);
+export const doneMinutesOf = s => !s.done ? 0 : Number(s.actual?.minutes) || minutesOf(s);
+export const showPace = minutes => { const sec = Math.round(minutes * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+export const showKm = km => km.toLocaleString('nl-NL', {maximumFractionDigits: 1});
+export const chunks = (items, n) => Array.from({length: Math.ceil(items.length / n)}, (_, i) => items.slice(i * n, (i + 1) * n));
 
 export const defaultAvailability = () => DAYS.map((_, i) => ({
   minutes: i >= 5 ? 120 : 60,
@@ -63,6 +67,7 @@ const MESSAGES = {
   'auth/weak-password': 'Kies een wachtwoord van minstens 6 tekens.',
   'auth/too-many-requests': 'Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.',
   'auth/network-request-failed': 'Geen verbinding. Controleer je internet en probeer het opnieuw.',
+  'auth/requires-recent-login': 'Log opnieuw in en probeer het nog een keer.',
   'permission-denied': 'Geen toegang tot deze gegevens. Log opnieuw in of controleer de Firestore-regels.',
   unavailable: 'Geen verbinding met de database. Controleer je internet en probeer het opnieuw.'
 };

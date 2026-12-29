@@ -22,7 +22,7 @@ export function renderWeek() {
 }
 
 export function initPlanner() {
-  const go = week => { s.week = week; renderWeek(); };
+  const go = week => { s.week = week; s.loadSince(week); renderWeek(); };
   $('prevWeek').onclick = () => go(shift(s.week, -7));
   $('nextWeek').onclick = () => go(shift(s.week, 7));
   $('currentWeek').onclick = () => go(monday(today()));

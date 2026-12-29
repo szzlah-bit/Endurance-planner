@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Privacyverklaring, Endurance Coach</title>
+  <link rel="icon" href="img/icon-180.png">
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="./">Endurance Coach</a></header>
+  <main class="page prose">
+    <h1>Privacyverklaring</h1>
+    <p id="incomplete" class="notice">De beheerder heeft zijn contactgegevens nog niet ingevuld. Deze app is nog niet bedoeld voor andere gebruikers.</p>
+    <h2>Wie is verantwoordelijk</h2>
+    <p id="controller">Nog niet ingevuld.</p>
+    <h2>Wat de app bewaart</h2>
+    <ul>
+      <li>Je e-mailadres en een versleutelde vorm van je wachtwoord, om in te loggen.</li>
+      <li>Je profiel: naam, ervaring, weekkilometers, maximale hartslag, vermogen, wedstrijdtijd, beschikbaarheid, voorkeuren en pauzes.</li>
+      <li>Je wedstrijden, trainingen, notities en back-ups van oude schema's.</li>
+      <li>Activiteiten die je zelf uit Garmin haalt: datum, sport, naam, duur, afstand en gemiddelde hartslag. Geen locaties.</li>
+    </ul>
+    <p>Hartslag, ziekte, blessures en notities kunnen iets zeggen over je gezondheid. De app bewaart ze alleen omdat je daar bij het maken van je account toestemming voor geeft.</p>
+    <h2>Waarvoor</h2>
+    <p>Alleen om je schema te maken en te tonen. Er zijn geen advertenties en geen meetprogramma's van anderen.</p>
+    <h2>Waar je gegevens staan</h2>
+    <p>De gegevens staan bij Google Firebase, dat ook het inloggen verzorgt. <span id="region"></span> De website zelf staat bij GitHub Pages. Beide verwerken bij een bezoek technische gegevens, zoals je IP-adres.</p>
+    <p>Je browser bewaart een kopie op je apparaat, zodat de app zonder internet werkt. Uitloggen wist die kopie.</p>
+    <h2>Hoe lang</h2>
+    <p>Tot je ze zelf verwijdert.</p>
+    <h2>Wat je kunt doen</h2>
+    <p>Onder Profiel kun je je gegevens aanpassen, downloaden of je account met alle gegevens verwijderen. Daarmee trek je ook je toestemming in. Voor andere vragen neem je contact op met de beheerder. Je kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens.</p>
+    <p><a href="./#profile">Terug naar de app</a></p>
+  </main>
+  <script type="module">
+    import {appConfig as c} from './app-config.js';
+    const $ = id => document.getElementById(id);
+    if (c.beheerder && c.contactEmail) {
+      $('incomplete').hidden = true;
+      $('controller').textContent = `${c.beheerder}, bereikbaar via ${c.contactEmail}.`;
+    }
+    if (c.opslaglocatie) $('region').textContent = `Opslaglocatie: ${c.opslaglocatie}.`;
+  </script>
+</body>
+</html>

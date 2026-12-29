@@ -1,6 +1,6 @@
-import {$, safe, today, showDate, showMinutes, RACE_NAMES, toast, explain} from '../core/utils.js';
+import {$, safe, today, shift, showDate, showMinutes, RACE_NAMES, toast, explain} from '../core/utils.js';
 import {state as s} from '../core/state.js';
-import {setDoc, deleteDoc, userItem} from '../core/firebase.js';
+import {setDoc, deleteDoc, userItem, userDoc} from '../core/firebase.js';
 import {collectProfile} from './profile.js';
 import {generatePlan} from './generator.js';
 import {savePlan, loadBackups, restoreBackup} from './storage.js';
@@ -23,6 +23,7 @@ export function resetGoals() {
 const fail = error => toast('Opslaan mislukt. ' + explain(error), true);
 
 export function renderGoals() {
+  renderBreaks();
   const now = today();
   const item = g => `<li class="goal${g.date < now ? ' past' : ''}">
     <span class="priority" title="Prioriteit ${safe(g.priority)}">${safe(g.priority)}</span>
@@ -33,6 +34,13 @@ export function renderGoals() {
   $('goalList').innerHTML = (future.length ? `<ul class="goals">${future.map(item).join('')}</ul>` : '<p class="rest">Nog geen wedstrijd gepland.</p>')
     + (past.length ? `<details><summary>Eerdere wedstrijden (${past.length})</summary><ul class="goals">${past.map(item).join('')}</ul></details>` : '');
 }
+
+const BREAKS = {vakantie: 'Vakantie', ziekte: 'Ziekte', blessure: 'Blessure'};
+function renderBreaks() {
+  const list = (s.profile.breaks || []).map((b, i) => ({...b, i})).filter(b => b.to >= shift(today(), -30)).sort((a, b) => a.from.localeCompare(b.from));
+  $('breakList').innerHTML = list.length ? `<ul class="plain">${list.map(b => `<li class="backup"><div><b>${safe(BREAKS[b.type] || 'Pauze')}</b><p>${showDate(b.from)} t/m ${showDate(b.to)}</p></div><button type="button" class="quiet" data-break="${b.i}">Verwijderen</button></li>`).join('')}</ul>` : '';
+}
+const saveBreaks = breaks => { setDoc(userDoc(s), {breaks}, {merge: true}).catch(fail); clearPreview(); };
 
 function openForm(goal) {
   $('goalForm').reset();
@@ -52,14 +60,16 @@ function closeForm() {
 function makePreview() {
   if (!s.requireLogin()) return;
   try {
-    preview = generatePlan({profile: collectProfile(), goals: s.goals, completed: s.sessions});
-    const training = preview.sessions.filter(x => x.kind !== 'race');
+    preview = generatePlan({profile: {...s.profile, ...collectProfile()}, goals: s.goals, completed: s.sessions});
+    const training = preview.sessions.filter(x => x.kind !== 'race'), variants = new Set(training.map(x => x.workout)).size;
     const perWeek = Math.round(training.reduce((n, x) => n + x.minutes, 0) / preview.weeks);
+    const longRuns = preview.sessions.filter(x => /^long-/.test(x.workout)).map(x => Number(x.title.match(/(\d+) km/)?.[1]));
     $('previewBox').innerHTML = `<h3>Voorstel tot ${safe(preview.primary.name)}</h3>
-      <p>${training.length} trainingen in ${preview.weeks} weken, gemiddeld ${showMinutes(perWeek)} per week.</p>
-      ${preview.warnings.length ? `<details><summary>${preview.warnings.length} lange duurlopen ingekort tot je beschikbare tijd</summary><p>Geef onder Profiel meer tijd op voor een loopdag als je de volle afstand wilt lopen.</p></details>` : ''}
+      <p>${training.length} trainingen in ${preview.weeks} weken, gemiddeld ${showMinutes(perWeek)} per week, met ${variants} verschillende trainingen.</p>
+      ${longRuns.length ? `<p>Lange duurloop: van ${longRuns[0]} km naar ${preview.longest} km.</p>` : ''}
+      ${preview.notes.length ? `<div class="notice"><b>Let op</b><ul>${preview.notes.map(n => `<li>${safe(n)}</li>`).join('')}</ul></div>` : ''}
       <h4>Eerste trainingen</h4>
-      <ul class="plain">${preview.sessions.slice(0, 7).map(x => `<li><span>${showDate(x.date)}</span> ${safe(x.title)}${x.minutes ? `, ${showMinutes(x.minutes)}` : ''}</li>`).join('')}</ul>`;
+      <ul class="plain">${preview.sessions.slice(0, 10).map(x => `<li><span>${showDate(x.date)}</span> ${safe(x.title)}${x.minutes ? `, ${showMinutes(x.minutes)}` : ''}</li>`).join('')}</ul>`;
     $('acceptBox').hidden = false;
   } catch (error) {
     clearPreview();
@@ -129,6 +139,19 @@ export function initGoals() {
     clearPreview();
     toast('Wedstrijd verwijderd');
   };
+  $('breakForm').onsubmit = e => {
+    e.preventDefault();
+    if (!s.requireLogin()) return;
+    const b = {type: $('breakType').value, from: $('breakFrom').value, to: $('breakTo').value};
+    if (b.to < b.from) { toast('De einddatum ligt voor de begindatum.', true); return; }
+    saveBreaks([...(s.profile.breaks || []), b]);
+    $('breakForm').reset();
+    toast('Pauze opgeslagen. Maak een nieuw voorstel om je schema aan te passen.');
+  };
+  $('breakList').addEventListener('click', e => {
+    const i = e.target.closest('[data-break]')?.dataset.break;
+    if (i !== undefined) saveBreaks(s.profile.breaks.filter((_, n) => n !== Number(i)));
+  });
   $('previewPlan').onclick = makePreview;
   $('acceptPlan').onclick = acceptPlan;
   $('showBackups').onclick = showBackups;
